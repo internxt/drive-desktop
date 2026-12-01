@@ -66,7 +66,7 @@ describe('replace-file', () => {
   it('should remove the upload issues even if the sync status update fails', async () => {
     // Given
     replaceFileMock.mockResolvedValue({ uuid });
-    updateSyncStatusMock.mockRejectedValue(new Error());
+    updateSyncStatusMock.mockRejectedValueOnce(new Error());
     // When
     await replaceFile(props);
     // Then
@@ -114,7 +114,7 @@ describe('replace-file', () => {
     // Then
     calls(waitForLocalFileMock).toHaveLength(2);
     calls(replaceFileMock).toHaveLength(2);
-    calls(updateSyncStatusMock).toHaveLength(2);
+    calls(updateSyncStatusMock).toStrictEqual([{ path }, { path, inSync: false }, { path }]);
     expect(loggerMock.debug.mock.calls.map(([body]) => body.msg)).toContain('File changed while it was being uploaded, replace it again');
   });
 
@@ -133,6 +133,44 @@ describe('replace-file', () => {
     expect(loggerMock.debug.mock.calls.map(([body]) => body.msg)).toContain(
       'File did not change while it was being uploaded, do not replace it again',
     );
+  });
+
+  it('should mark the file as not in sync and replace it again if it changed before it was marked in sync', async () => {
+    // Given
+    changeFileWhileUploading();
+    replaceFileMock.mockResolvedValue({ uuid });
+    // When
+    await replaceFile(props);
+    // Then
+    calls(replaceFileMock).toMatchObject([
+      { path, uuid },
+      { path, uuid },
+    ]);
+    calls(updateSyncStatusMock).toStrictEqual([{ path }, { path, inSync: false }, { path }]);
+    expect(updateSyncStatusMock.mock.invocationCallOrder[1]).toBeLessThan(replaceFileMock.mock.invocationCallOrder[1]);
+  });
+
+  it('should replace the file again even if marking it as not in sync fails', async () => {
+    // Given
+    changeFileWhileUploading();
+    replaceFileMock.mockResolvedValue({ uuid });
+    updateSyncStatusMock.mockResolvedValueOnce().mockRejectedValueOnce(new Error());
+    // When
+    await replaceFile(props);
+    // Then
+    calls(replaceFileMock).toHaveLength(2);
+    call(loggerMock.error).toMatchObject({ msg: 'Error marking file as not in sync', path });
+  });
+
+  it('should not replace the file again if it no longer exists after it was marked in sync', async () => {
+    // Given
+    statMock.mockResolvedValueOnce({ data: { mtimeMs: 1, size: 1 } }).mockResolvedValueOnce({ data: undefined });
+    replaceFileMock.mockResolvedValue({ uuid });
+    // When
+    await replaceFile(props);
+    // Then
+    calls(replaceFileMock).toHaveLength(1);
+    call(updateSyncStatusMock).toStrictEqual({ path });
   });
 
   it('should use the uuid of the latest event when replacing the file once more', async () => {

@@ -4,14 +4,12 @@ import { FileUuid } from '@/apps/main/database/entities/DriveFile';
 import { SyncContext } from '@/apps/sync-engine/config';
 import { Sync } from '@/backend/features/sync';
 import { getInFlightRequest, getReplaceFileKey } from '@/infra/drive-server-wip/in/get-in-flight-request';
-import { fileSystem } from '@/infra/file-system/file-system.module';
 import { NodeWin } from '@/infra/node-win/node-win.module';
 import { Addon } from '@/node-win/addon-wrapper';
 import { InSyncState } from '@/node-win/types/placeholder.type';
+import { FileVersion, getFileVersion, hasFileChangedSince, markFileNotInSync } from './file-version';
 import { scheduleRetry } from './schedule-retry';
 import { waitForLocalFile } from './wait-for-local-file';
-
-type FileVersion = { mtimeMs: number; size: number };
 
 type Props = {
   ctx: SyncContext;
@@ -25,7 +23,6 @@ const uploadingPaths = new Set<AbsolutePath>();
 const changedWhileWaiting = new Map<AbsolutePath, FileUuid>();
 const changedWhileUploading = new Map<AbsolutePath, FileUuid>();
 const latestUuids = new Map<AbsolutePath, FileUuid>();
-const uploadedVersions = new Map<AbsolutePath, FileVersion>();
 
 function takeLatestUuid({ path, uuid }: { path: AbsolutePath; uuid: FileUuid }) {
   const latestUuid = changedWhileWaiting.get(path) ?? uuid;
@@ -35,40 +32,33 @@ function takeLatestUuid({ path, uuid }: { path: AbsolutePath; uuid: FileUuid }) 
 
 export async function replaceFile({ ctx, path, uuid, attempt }: Props) {
   latestUuids.set(path, uuid);
-  const isOwner = await replaceFileOnce({ ctx, path, uuid, attempt });
+  const { isOwner, replacedUuid, uploadedVersion } = await replaceFileOnce({ ctx, path, uuid, attempt });
   if (!isOwner) return;
 
-  const uploadedVersion = uploadedVersions.get(path);
-  uploadedVersions.delete(path);
   const latestUuid = changedWhileUploading.get(path);
-  if (!latestUuid) return;
-
   changedWhileUploading.delete(path);
+  if (!latestUuid && !replacedUuid) return;
 
-  if (await isSameVersion({ path, version: uploadedVersion })) {
-    ctx.logger.debug({ msg: 'File did not change while it was being uploaded, do not replace it again', path });
+  /**
+   * v2.7.4 Victor Fernandez
+   * The mark does not check which version was uploaded. If the file changed, unmark it so a retry
+   * does not skip it, and replace it again. Windows rejects any USN in CfSetInSyncState.
+   */
+  if (!(await hasFileChangedSince({ path, version: uploadedVersion }))) {
+    if (latestUuid) ctx.logger.debug({ msg: 'File did not change while it was being uploaded, do not replace it again', path });
     return;
   }
 
   ctx.logger.debug({ msg: 'File changed while it was being uploaded, replace it again', path });
-  await replaceFile({ ctx, path, uuid: latestUuid });
+  if (replacedUuid) await markFileNotInSync({ ctx, path });
+  await replaceFile({ ctx, path, uuid: latestUuid ?? replacedUuid ?? uuid });
 }
 
-async function getVersion({ path }: { path: AbsolutePath }) {
-  const { data: stats } = await fileSystem.stat({ absolutePath: path });
-  if (!stats) return;
+type ReplaceFileOnceResult = { isOwner: boolean; replacedUuid?: FileUuid; uploadedVersion?: FileVersion };
 
-  return { mtimeMs: stats.mtimeMs, size: stats.size };
-}
+async function replaceFileOnce({ ctx, path, uuid, attempt }: Props): Promise<ReplaceFileOnceResult> {
+  let uploadedVersion: FileVersion | undefined;
 
-async function isSameVersion({ path, version }: { path: AbsolutePath; version?: FileVersion }) {
-  if (!version) return false;
-
-  const current = await getVersion({ path });
-  return current?.mtimeMs === version.mtimeMs && current.size === version.size;
-}
-
-async function replaceFileOnce({ ctx, path, uuid, attempt }: Props) {
   try {
     const key = getReplaceFileKey({ path });
     const { promise, reused } = getInFlightRequest({ key, promiseFn: () => waitAndReplaceFile({ ctx, path, uuid, attempt }) });
@@ -86,20 +76,22 @@ async function replaceFileOnce({ ctx, path, uuid, attempt }: Props) {
       if (uploadingPaths.has(path)) changedWhileUploading.set(path, uuid);
       else changedWhileWaiting.set(path, uuid);
       ctx.logger.debug({ msg: 'Replace file event duplicated, ignore this one', path });
-      return false;
+      return { isOwner: false };
     }
 
-    const file = await promise;
+    const result = await promise;
+    uploadedVersion = result?.version;
 
-    if (file) {
+    if (result?.file) {
       await markFileReplaced({ path });
       latestUuids.delete(path);
+      return { isOwner: true, replacedUuid: result.file.uuid, uploadedVersion };
     }
   } catch (error) {
     ctx.logger.error({ msg: 'Error replacing file', path, error });
   }
 
-  return true;
+  return { isOwner: true, uploadedVersion };
 }
 
 async function waitAndReplaceFile({ ctx, path, uuid, attempt }: Props) {
@@ -112,11 +104,10 @@ async function waitAndReplaceFile({ ctx, path, uuid, attempt }: Props) {
   if (error) return;
 
   const uploadUuid = takeLatestUuid({ path, uuid });
-  const version = await getVersion({ path });
-  if (version) uploadedVersions.set(path, version);
+  const version = await getFileVersion({ path });
   uploadingPaths.add(path);
   try {
-    return await Sync.Actions.replaceFile({
+    const file = await Sync.Actions.replaceFile({
       ctx,
       path,
       uuid: uploadUuid,
@@ -130,6 +121,7 @@ async function waitAndReplaceFile({ ctx, path, uuid, attempt }: Props) {
           retry: () => retryReplaceFile({ ctx, path, uuid: takeLatestUuid({ path, uuid: uploadUuid }), attempt }),
         }),
     });
+    return { file, version };
   } finally {
     uploadingPaths.delete(path);
   }

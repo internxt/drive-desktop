@@ -7,6 +7,8 @@ import { Sync } from '@/backend/features/sync';
 import { getCreateFileKey, getInFlightRequest } from '@/infra/drive-server-wip/in/get-in-flight-request';
 import { NodeWin } from '@/infra/node-win/node-win.module';
 import { Addon } from '@/node-win/addon-wrapper';
+import { getFileVersion, hasFileChangedSince, markFileNotInSync } from './file-version';
+import { replaceFile } from './replace-file';
 import { scheduleRetry } from './schedule-retry';
 import { waitForLocalFile } from './wait-for-local-file';
 
@@ -35,11 +37,22 @@ export async function createFile({ ctx, path, parentUuid, attempt }: Props) {
       return;
     }
 
-    const file = await promise;
+    const result = await promise;
 
-    if (!file) return;
+    if (!result?.file) return;
 
+    const { file, version } = result;
     await markFileCreated({ path, uuid: file.uuid });
+
+    /**
+     * v2.7.4 Victor Fernandez
+     * Same check as in replaceFile. It is already a placeholder, so we replace it instead of creating it again.
+     */
+    if (!(await hasFileChangedSince({ path, version }))) return;
+
+    ctx.logger.debug({ msg: 'File changed while it was being created, replace it', path });
+    await markFileNotInSync({ ctx, path });
+    await replaceFile({ ctx, path, uuid: file.uuid });
   } catch (error) {
     ctx.logger.error({ msg: 'Error creating file', path, error });
   }
@@ -54,7 +67,8 @@ async function waitAndCreateFile({ ctx, path, parentUuid, attempt }: Props) {
   });
   if (error) return;
 
-  return await Sync.Actions.createFile({
+  const version = await getFileVersion({ path });
+  const file = await Sync.Actions.createFile({
     ctx,
     path,
     parentUuid,
@@ -62,6 +76,7 @@ async function waitAndCreateFile({ ctx, path, parentUuid, attempt }: Props) {
     retryLater: ({ attempt, delayMs }) =>
       scheduleRetry({ ctx, path, operation: 'create', delayMs, retry: () => retryCreateFile({ ctx, path, parentUuid, attempt }) }),
   });
+  return { file, version };
 }
 
 async function markFileCreated({ path, uuid }: { path: AbsolutePath; uuid: FileUuid }) {
