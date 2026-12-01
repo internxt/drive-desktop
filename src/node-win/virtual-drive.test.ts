@@ -139,7 +139,14 @@ describe('addon', () => {
     // When
     await Addon.updateSyncStatus({ path: abs('/parent/file.txt') });
     // Then
-    call(addon.updateSyncStatus).toStrictEqual(String.raw`\\?\\parent\file.txt`);
+    call(addon.updateSyncStatus).toStrictEqual([String.raw`\\?\\parent\file.txt`, true]);
+  });
+
+  it('should call addon.updateSyncStatus to mark a file as not in sync', async () => {
+    // When
+    await Addon.updateSyncStatus({ path: abs('/parent/file.txt'), inSync: false });
+    // Then
+    call(addon.updateSyncStatus).toStrictEqual([String.raw`\\?\\parent\file.txt`, false]);
   });
 
   it('should call addon.convertToPlaceholder', async () => {
