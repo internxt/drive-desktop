@@ -185,6 +185,17 @@ describe('replace-file', () => {
     calls(updateSyncStatusMock).toStrictEqual([{ path }, { path, inSync: false }, { path }]);
   });
 
+  it('should mark the file as not in sync and replace it again if it could not be read before the upload', async () => {
+    // Given
+    statMock.mockResolvedValueOnce({ error: new StatError('UNKNOWN') }).mockResolvedValueOnce({ data: { mtimeMs: 1, size: 1 } });
+    replaceFileMock.mockResolvedValue({ uuid });
+    // When
+    await replaceFile(props);
+    // Then
+    calls(replaceFileMock).toHaveLength(2);
+    calls(updateSyncStatusMock).toStrictEqual([{ path }, { path, inSync: false }, { path }]);
+  });
+
   it('should use the uuid of the latest event when replacing the file once more', async () => {
     // Given
     const newUuid = 'new-uuid' as FileUuid;
