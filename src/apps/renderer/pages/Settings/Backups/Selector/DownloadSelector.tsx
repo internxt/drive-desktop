@@ -60,7 +60,7 @@ export default function DownloadFolderSelector({ onClose }: DownloadFolderSelect
   }, [backupsState, selectedBackup]);
 
   const addOrDeleteItem = (backup: ItemBackup) => {
-    if (selectedBackup.find((item) => item.uuid === backup.uuid)) {
+    if (selectedBackup.some((item) => item.uuid === backup.uuid)) {
       setSelectedBackup(selectedBackup.filter((item) => item.uuid !== backup.uuid));
     } else {
       setSelectedBackup([...selectedBackup, backup]);
