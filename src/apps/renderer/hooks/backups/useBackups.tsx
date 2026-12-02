@@ -32,7 +32,7 @@ export function useBackups(): BackupContextProps {
 
       backups = await window.electron.getBackupsFromDevice({ device: current, isCurrent: true });
     } else {
-      backups = await window.electron.getBackupsFromDevice({ device: selected, isCurrent: selected.id === current?.id });
+      backups = await window.electron.getBackupsFromDevice({ device: selected, isCurrent: selected.uuid === current?.uuid });
     }
     window.electron.logger.debug({ msg: 'Backups fetched', length: backups.length });
     setBackups(backups);
