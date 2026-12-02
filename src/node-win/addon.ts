@@ -60,7 +60,7 @@ type TAddon = {
   unregisterSyncRoot(id: string): Promise<void>;
   unwatchPath(handle: object): void;
   updatePlaceholder(path: Win32DevicePath, placeholderId: FilePlaceholderId, size: number): Promise<void>;
-  updateSyncStatus(path: Win32DevicePath): Promise<void>;
+  updateSyncStatus(path: Win32DevicePath, inSync: boolean): Promise<void>;
   watchPath(rootPath: Win32Path, onEvents: (events: Watcher.Event[]) => void): z.infer<typeof addonZod.watchPath>;
 };
 
