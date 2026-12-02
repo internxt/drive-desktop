@@ -7,7 +7,9 @@ import { getInFlightRequest, getReplaceFileKey } from '@/infra/drive-server-wip/
 import { NodeWin } from '@/infra/node-win/node-win.module';
 import { Addon } from '@/node-win/addon-wrapper';
 import { InSyncState } from '@/node-win/types/placeholder.type';
-import { FileVersion, getFileVersion, hasFileChangedSince, markFileNotInSync } from './file-version';
+import { FileVersion } from '../actions.types';
+import { getFileVersion, hasFileChangedSince } from './file-version';
+import { markFileNotInSync } from './mark-file-not-in-sync';
 import { scheduleRetry } from './schedule-retry';
 import { waitForLocalFile } from './wait-for-local-file';
 
