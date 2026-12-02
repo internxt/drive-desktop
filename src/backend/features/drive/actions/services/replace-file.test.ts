@@ -5,6 +5,7 @@ import { WaitUntilReadyError } from '@/backend/features/sync/actions/services/wa
 import { abs } from '@/context/local/localFile/infrastructure/AbsolutePath';
 import * as getInFlightRequest from '@/infra/drive-server-wip/in/get-in-flight-request';
 import { fileSystem } from '@/infra/file-system/file-system.module';
+import { StatError } from '@/infra/file-system/services/stat';
 import { NodeWin } from '@/infra/node-win/node-win.module';
 import { Addon } from '@/node-win/addon-wrapper';
 import { InSyncState } from '@/node-win/types/placeholder.type';
@@ -164,13 +165,24 @@ describe('replace-file', () => {
 
   it('should not replace the file again if it no longer exists after it was marked in sync', async () => {
     // Given
-    statMock.mockResolvedValueOnce({ data: { mtimeMs: 1, size: 1 } }).mockResolvedValueOnce({ data: undefined });
+    statMock.mockResolvedValueOnce({ data: { mtimeMs: 1, size: 1 } }).mockResolvedValueOnce({ error: new StatError('NON_EXISTS') });
     replaceFileMock.mockResolvedValue({ uuid });
     // When
     await replaceFile(props);
     // Then
     calls(replaceFileMock).toHaveLength(1);
     call(updateSyncStatusMock).toStrictEqual({ path });
+  });
+
+  it('should mark the file as not in sync and replace it again if it cannot be read after it was marked in sync', async () => {
+    // Given
+    statMock.mockResolvedValueOnce({ data: { mtimeMs: 1, size: 1 } }).mockResolvedValueOnce({ error: new StatError('UNKNOWN') });
+    replaceFileMock.mockResolvedValue({ uuid });
+    // When
+    await replaceFile(props);
+    // Then
+    calls(replaceFileMock).toHaveLength(2);
+    calls(updateSyncStatusMock).toStrictEqual([{ path }, { path, inSync: false }, { path }]);
   });
 
   it('should use the uuid of the latest event when replacing the file once more', async () => {

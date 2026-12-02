@@ -13,10 +13,10 @@ export async function getFileVersion({ path }: { path: AbsolutePath }): Promise<
 }
 
 export async function hasFileChangedSince({ path, version }: { path: AbsolutePath; version?: FileVersion }) {
-  const current = await getFileVersion({ path });
-  if (!current) return false;
+  const { data: stats, error } = await fileSystem.stat({ absolutePath: path });
+  if (error) return error.code !== 'NON_EXISTS';
 
-  return current.mtimeMs !== version?.mtimeMs || current.size !== version.size;
+  return stats.mtimeMs !== version?.mtimeMs || stats.size !== version.size;
 }
 
 export async function markFileNotInSync({ ctx, path }: { ctx: SyncContext; path: AbsolutePath }) {

@@ -5,6 +5,7 @@ import { WaitUntilReadyError } from '@/backend/features/sync/actions/services/wa
 import { abs } from '@/context/local/localFile/infrastructure/AbsolutePath';
 import * as getInFlightRequest from '@/infra/drive-server-wip/in/get-in-flight-request';
 import { fileSystem } from '@/infra/file-system/file-system.module';
+import { StatError } from '@/infra/file-system/services/stat';
 import { NodeWin } from '@/infra/node-win/node-win.module';
 import { GetFileInfoError } from '@/infra/node-win/services/get-file-info';
 import { Addon } from '@/node-win/addon-wrapper';
@@ -92,6 +93,17 @@ describe('create-file', () => {
     // Then
     calls(updateSyncStatusMock).toHaveLength(0);
     calls(replaceFileMock).toHaveLength(0);
+  });
+
+  it('should mark the file as not in sync and replace it if it cannot be read after it was marked in sync', async () => {
+    // Given
+    statMock.mockResolvedValueOnce({ data: { mtimeMs: 1, size: 1 } }).mockResolvedValueOnce({ error: new StatError('UNKNOWN') });
+    createFileMock.mockResolvedValue({ uuid: 'uuid' as FileUuid });
+    // When
+    await createFile(props);
+    // Then
+    call(updateSyncStatusMock).toStrictEqual({ path, inSync: false });
+    call(replaceFileMock).toMatchObject({ path, uuid: 'uuid' });
   });
 
   it('should ignore the event if the create file request is duplicated', async () => {
