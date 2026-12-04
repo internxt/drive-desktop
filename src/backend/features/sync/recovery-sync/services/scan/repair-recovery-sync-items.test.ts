@@ -13,7 +13,7 @@ describe('repair-recovery-sync-items', () => {
 
   const checkpoint = '2026-01-01T00:00:00.000Z';
   const date = '2025-06-01T00:00:00.000Z';
-  const item = { id: 1, plainName: 'name', createdAt: date, updatedAt: date, creationTime: date, modificationTime: date };
+  const item = { plainName: 'name', createdAt: date, updatedAt: date, creationTime: date, modificationTime: date };
   const file: RecoverySyncFile = {
     ...item,
     uuid: 'file',
@@ -21,10 +21,9 @@ describe('repair-recovery-sync-items', () => {
     type: 'txt',
     fileId: 'fileId',
     size: 1,
-    folderId: 2,
     folderUuid: 'folderUuid',
   };
-  const folder: RecoverySyncFolder = { ...item, uuid: 'folder', status: 'EXISTS', parentId: 2, parentUuid: 'parentUuid' };
+  const folder: RecoverySyncFolder = { ...item, uuid: 'folder', status: 'EXISTS', parentUuid: 'parentUuid' };
 
   const { ctx } = mockProps<typeof repairRecoverySyncFiles>({ ctx: { userUuid: 'userUuid', workspaceId: 'workspaceId' } });
 

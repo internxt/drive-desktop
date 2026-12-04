@@ -8,10 +8,8 @@ import { upsertQuery } from './queries';
 describe('get-folders-by-uuids', () => {
   const date = new Date().toISOString();
   const folder: DriveFolder = {
-    id: 1,
     uuid: 'uuid1',
     status: 'EXISTS',
-    parentId: 1,
     parentUuid: 'parentUuid',
     userUuid: 'userUuid',
     workspaceId: 'workspaceId',
