@@ -136,7 +136,7 @@
     "@electron/rebuild": "^4.0.3",
     "@internxt/eslint-config-internxt": "1.0.9",
     "@playwright/test": "^1.58.2",
-    "@pmmmwh/react-refresh-webpack-plugin": "^0.6.1",
+    "@pmmmwh/react-refresh-webpack-plugin": "^0.6.3",
     "@svgr/webpack": "^6.1.2",
     "@tanstack/eslint-plugin-query": "^4.43.0",
     "@testing-library/jest-dom": "^5.17.0",
@@ -210,7 +210,7 @@
     "webpack": "^5.105.1",
     "webpack-bundle-analyzer": "^4.10.2",
     "webpack-cli": "^6.0.1",
-    "webpack-dev-server": "^5.2.6",
+    "webpack-dev-server": "^6.1.0",
     "webpack-merge": "^5.8.0",
     "zod": "^4.3.6"
   },
