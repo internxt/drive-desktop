@@ -20,6 +20,11 @@ const nullableString = z
   .nullable()
   .transform((value) => value ?? '');
 
+/**
+ * v2.7.3 Alexis Mora
+ * We don't validate the numeric `id`, `folderId` and `parentId` because the backend is dropping them (PB-6987).
+ * Requiring them would fail every page once they disappear, and zod strips them so nothing past here relies on them.
+ */
 const itemSchema = z.object({
   uuid: z.string().min(1),
   status: z.enum(['EXISTS', 'TRASHED', 'DELETED']),
@@ -34,13 +39,10 @@ const fileSchema = itemSchema.extend({
   type: nullableString,
   fileId: z.string(),
   size: z.union([z.string(), z.number()]).transform(Number).pipe(z.number().int().nonnegative()),
-  folderId: z.number(),
   folderUuid: nullableString,
 });
 
 const folderSchema = itemSchema.extend({
-  id: z.number(),
-  parentId: z.number().nullable(),
   parentUuid: z.string(),
 });
 

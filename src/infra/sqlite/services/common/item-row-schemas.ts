@@ -17,11 +17,8 @@ export const fileRowSchema = itemRowSchema.extend({
   folderUuid: z.string(),
   fileId: z.string(),
   size: z.number(),
-  folderId: z.number(),
 });
 
 export const folderRowSchema = itemRowSchema.extend({
-  id: z.number(),
   parentUuid: z.string(),
-  parentId: z.number().nullable(),
 });
