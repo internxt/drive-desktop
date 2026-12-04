@@ -46,7 +46,7 @@ export function DetailedDevicePill() {
         <div className="grow">
           {selected?.plainName}
           <br />
-          {selected?.id === current?.id && thereIsProgress ? <BackingUp backupStatus={backupStatus} /> : <LastBackupMade />}
+          {selected?.uuid === current?.uuid && thereIsProgress ? <BackingUp backupStatus={backupStatus} /> : <LastBackupMade />}
         </div>
         {selected === current && thereIsProgress && <BackupsProgressPercentage progress={percentualProgress} />}
       </div>

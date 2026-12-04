@@ -32,7 +32,6 @@ describe('map-recovery-sync-page', () => {
           type: 'txt',
           fileId: 'fileId',
           size: 1024,
-          folderId: 2,
           folderUuid: 'folderUuid',
         },
       ],
@@ -59,11 +58,31 @@ describe('map-recovery-sync-page', () => {
     expect(data?.items).toMatchObject([{ plainName: '', type: '', folderUuid: '' }]);
   });
 
-  it('should map a folder without a parent id', () => {
+  it('should strip the deprecated numeric ids from files and folders', () => {
     // When
-    const { data } = mapRecoverySyncFoldersPage({ page: { items: [{ ...folder, parentId: null }], nextCursor: null } });
+    const { data: files } = mapRecoverySyncFilesPage({ page: { items: [file], nextCursor: null } });
+    const { data: folders } = mapRecoverySyncFoldersPage({ page: { items: [folder], nextCursor: null } });
     // Then
-    expect(data?.items).toMatchObject([{ parentId: null }]);
+    expect(files?.items[0]).not.toHaveProperty('id');
+    expect(files?.items[0]).not.toHaveProperty('folderId');
+    expect(folders?.items[0]).not.toHaveProperty('id');
+    expect(folders?.items[0]).not.toHaveProperty('parentId');
+  });
+
+  it('should map files and folders that come without the deprecated numeric ids', () => {
+    // Given
+    const fileWithoutIds: Partial<typeof file> = { ...file };
+    delete fileWithoutIds.id;
+    delete fileWithoutIds.folderId;
+    const folderWithoutIds: Partial<typeof folder> = { ...folder };
+    delete folderWithoutIds.id;
+    delete folderWithoutIds.parentId;
+    // When
+    const { data: files } = mapRecoverySyncFilesPage({ page: { items: [fileWithoutIds], nextCursor: null } });
+    const { data: folders } = mapRecoverySyncFoldersPage({ page: { items: [folderWithoutIds], nextCursor: null } });
+    // Then
+    expect(files?.items).toMatchObject([{ uuid: 'uuid', folderUuid: 'folderUuid' }]);
+    expect(folders?.items).toMatchObject([{ uuid: 'uuid', parentUuid: 'parentUuid' }]);
   });
 
   it('should return an error for an unknown status', () => {
