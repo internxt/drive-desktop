@@ -4,12 +4,15 @@ import { Sync } from '@/backend/features/sync';
 import { WaitUntilReadyError } from '@/backend/features/sync/actions/services/wait-until-ready';
 import { abs } from '@/context/local/localFile/infrastructure/AbsolutePath';
 import * as getInFlightRequest from '@/infra/drive-server-wip/in/get-in-flight-request';
+import { fileSystem } from '@/infra/file-system/file-system.module';
+import { StatError } from '@/infra/file-system/services/stat';
 import { NodeWin } from '@/infra/node-win/node-win.module';
 import { GetFileInfoError } from '@/infra/node-win/services/get-file-info';
 import { Addon } from '@/node-win/addon-wrapper';
 import { loggerMock } from '@/tests/vitest/mocks.helper.test';
 import { call, calls, mockProps, partialSpyOn } from '@/tests/vitest/utils.helper.test';
 import { createFile } from './create-file';
+import * as replaceFile from './replace-file';
 import * as scheduleRetry from './schedule-retry';
 import * as waitForLocalFile from './wait-for-local-file';
 
@@ -21,12 +24,16 @@ describe('create-file', () => {
   const getFileInfoMock = partialSpyOn(NodeWin, 'getFileInfo');
   const removeUploadIssuesMock = partialSpyOn(issues, 'removeUploadIssues');
   const scheduleRetryMock = partialSpyOn(scheduleRetry, 'scheduleRetry');
+  const statMock = partialSpyOn(fileSystem, 'stat');
+  const updateSyncStatusMock = partialSpyOn(Addon, 'updateSyncStatus');
+  const replaceFileMock = partialSpyOn(replaceFile, 'replaceFile');
 
   const path = abs('/file.txt');
   const props = mockProps<typeof createFile>({ ctx: { logger: loggerMock }, path });
 
   beforeEach(() => {
     waitForLocalFileMock.mockResolvedValue({ data: true });
+    statMock.mockResolvedValue({ data: { mtimeMs: 1, size: 1 } });
   });
 
   async function retryFromLastWait() {
@@ -58,11 +65,45 @@ describe('create-file', () => {
   it('should remove the upload issues even if the conversion to placeholder fails', async () => {
     // Given
     createFileMock.mockResolvedValue({ uuid: 'uuid' as FileUuid });
-    convertToPlaceholderMock.mockRejectedValue(new Error());
+    convertToPlaceholderMock.mockRejectedValueOnce(new Error());
     // When
     await createFile(props);
     // Then
     call(removeUploadIssuesMock).toStrictEqual({ path });
+  });
+
+  it('should mark the file as not in sync and replace it if it changed before it was marked in sync', async () => {
+    // Given
+    statMock.mockResolvedValueOnce({ data: { mtimeMs: 1, size: 1 } }).mockResolvedValueOnce({ data: { mtimeMs: 2, size: 1 } });
+    createFileMock.mockResolvedValue({ uuid: 'uuid' as FileUuid });
+    // When
+    await createFile(props);
+    // Then
+    call(convertToPlaceholderMock).toMatchObject({ path, placeholderId: 'FILE:uuid', markInSync: true });
+    call(updateSyncStatusMock).toStrictEqual({ path, inSync: false });
+    call(replaceFileMock).toMatchObject({ path, uuid: 'uuid' });
+    expect(updateSyncStatusMock.mock.invocationCallOrder[0]).toBeLessThan(replaceFileMock.mock.invocationCallOrder[0]);
+  });
+
+  it('should not replace the file if it did not change before it was marked in sync', async () => {
+    // Given
+    createFileMock.mockResolvedValue({ uuid: 'uuid' as FileUuid });
+    // When
+    await createFile(props);
+    // Then
+    calls(updateSyncStatusMock).toHaveLength(0);
+    calls(replaceFileMock).toHaveLength(0);
+  });
+
+  it('should mark the file as not in sync and replace it if it cannot be read after it was marked in sync', async () => {
+    // Given
+    statMock.mockResolvedValueOnce({ data: { mtimeMs: 1, size: 1 } }).mockResolvedValueOnce({ error: new StatError('UNKNOWN') });
+    createFileMock.mockResolvedValue({ uuid: 'uuid' as FileUuid });
+    // When
+    await createFile(props);
+    // Then
+    call(updateSyncStatusMock).toStrictEqual({ path, inSync: false });
+    call(replaceFileMock).toMatchObject({ path, uuid: 'uuid' });
   });
 
   it('should ignore the event if the create file request is duplicated', async () => {

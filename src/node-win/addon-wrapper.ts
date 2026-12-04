@@ -121,8 +121,8 @@ export class Addon {
     await addon.createFolderPlaceholder(toWin32DevicePath(path), placeholderId, creationTime, lastWriteTime);
   }
 
-  static async updateSyncStatus({ path }: { path: AbsolutePath }) {
-    await addon.updateSyncStatus(toWin32DevicePath(path));
+  static async updateSyncStatus({ path, inSync = true }: { path: AbsolutePath; inSync?: boolean }) {
+    await addon.updateSyncStatus(toWin32DevicePath(path), inSync);
   }
 
   static async convertToPlaceholder({
