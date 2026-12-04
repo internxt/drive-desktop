@@ -67,7 +67,7 @@ export default function BackupFolderSelector({ onClose }: BackupFolderSelectorPr
               if (selectedBackup.length === 0) {
                 return;
               }
-              disableBackup(selectedBackup[0].uuid);
+              await disableBackup(selectedBackup[0].uuid);
             }}
             variant="secondary">
             <UilMinus size="17" />
