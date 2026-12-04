@@ -12,20 +12,21 @@ type Props = {
   isFirstExecution: boolean;
 };
 
-type RefreshResult = Result<boolean, Error>;
-type Request = { isFirstExecution: boolean; resolvers: Array<(result: RefreshResult) => void> };
+type Request = { isFirstExecution: boolean; resolvers: Array<(result: Result<boolean, Error>) => void> };
 type Queue = { pending?: Request };
 
 /**
  * v2.7.4 Victor Fernandez
- * Startup, remote sync and recovery sync can ask for a refresh at the same time, and every pass loads the whole
- * database in memory, so overlapping passes crashed the app with out of memory on big accounts.
+ * Remote sync and recovery sync do not overlap, but their refreshes can: the startup refresh does not use the sync
+ * status, and remote sync sets SYNCED before its refresh, so a scheduled or manual sync, or a recovery, can start while
+ * a refresh is running. Every pass loads the whole database in memory, so overlapping passes crashed the app with out
+ * of memory on big accounts.
  * Only one pass runs per context. Requests that arrive meanwhile are merged into a single pass that starts after it,
  * not answered with the running one, because they may come from database changes that pass did not see.
  */
 const queues = new WeakMap<SyncContext, Queue>();
 
-export function refreshItemPlaceholders({ ctx, isFirstExecution }: Props): Promise<RefreshResult> {
+export function refreshItemPlaceholders({ ctx, isFirstExecution }: Props): Promise<Result<boolean, Error>> {
   return new Promise((resolve) => {
     const queue = queues.get(ctx);
 
@@ -47,20 +48,16 @@ async function runQueue({ ctx, queue }: { ctx: SyncContext; queue: Queue }) {
     const { isFirstExecution, resolvers } = queue.pending;
     queue.pending = undefined;
 
-    const result = ctx.abortController.signal.aborted ? Result.err(createAbortError()) : await runPass({ ctx, isFirstExecution });
+    const result = ctx.abortController.signal.aborted
+      ? Result.err(ctx.abortController.signal.reason as Error)
+      : await runPass({ ctx, isFirstExecution });
     for (const resolve of resolvers) resolve(result);
   }
 
   queues.delete(ctx);
 }
 
-function createAbortError() {
-  const error = new Error('Refresh item placeholders was aborted');
-  error.name = 'AbortError';
-  return error;
-}
-
-async function runPass({ ctx, isFirstExecution }: Props): Promise<RefreshResult> {
+async function runPass({ ctx, isFirstExecution }: Props): Promise<Result<boolean, Error>> {
   try {
     const time = await measurePerfomance(async () => {
       const [database, fileExplorer] = await Promise.all([getDatabaseItems({ ctx }), loadInMemoryPaths({ ctx })]);
