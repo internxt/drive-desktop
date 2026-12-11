@@ -35,7 +35,7 @@ type Props = {
 export async function processEvent({ ctx, event, path, observedAtMs }: Props) {
   try {
     if (event.action === 'delete') {
-      await onUnlink({ ctx, path, type: event.type });
+      await onUnlink({ ctx, path, type: event.type, internalId: event.internalId });
       return;
     }
 

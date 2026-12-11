@@ -1,6 +1,6 @@
 import { AbsolutePath } from '@internxt/drive-desktop-core/build/backend';
 import { randomUUID } from 'node:crypto';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import { TEST_FILES } from 'tests/vitest/mocks.helper.test';
 import trash from 'trash';
 import { sleep } from '@/apps/main/util';
@@ -23,26 +23,28 @@ describe('watcher-on-unlink', () => {
     // Given
     const file = join(rootPath, 'file');
     await writeFile(file, 'content');
+    const { ino } = await stat(file);
     await setupWatcher(rootPath);
     // When
     await rm(file, { force: true });
     await sleep(100);
     // Then
     call(onEventSpy).toMatchObject({ event: { action: 'delete', type: 'file', size: 7 } });
-    call(onUnlinkMock).toMatchObject({ path: file, type: 'file' });
+    call(onUnlinkMock).toMatchObject({ path: file, type: 'file', internalId: ino });
   });
 
   it('should emit delete event when delete folder', async () => {
     // Given
     const folder = join(rootPath, 'folder');
     await mkdir(folder);
+    const { ino } = await stat(folder);
     await setupWatcher(rootPath);
     // When
     await rm(folder, { recursive: true, force: true });
     await sleep(100);
     // Then
     call(onEventSpy).toMatchObject({ event: { action: 'delete', type: 'folder', size: 0 } });
-    call(onUnlinkMock).toMatchObject({ path: folder, type: 'folder' });
+    call(onUnlinkMock).toMatchObject({ path: folder, type: 'folder', internalId: ino });
   });
 
   it('should emit delete event when delete folder with file inside using terminal', async () => {
