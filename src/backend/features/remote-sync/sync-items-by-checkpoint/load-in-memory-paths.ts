@@ -1,6 +1,7 @@
 import { FileUuid } from '@/apps/main/database/entities/DriveFile';
 import { FolderUuid } from '@/apps/main/database/entities/DriveFolder';
 import { SyncContext } from '@/apps/sync-engine/config';
+import { LocalSync } from '@/backend/features';
 import { VIRTUAL_DRIVE_TREE_TRAVERSAL_CONCURRENCY } from '@/backend/features/virtual-drive/tree-traversal/concurrency';
 import { traverseDepthFirst } from '@/backend/features/virtual-drive/tree-traversal/traverse-depth-first';
 import { AbsolutePath } from '@/context/local/localFile/infrastructure/AbsolutePath';
@@ -21,7 +22,7 @@ export type FileExplorerFiles = Map<FileUuid, FileExplorerFile>;
 export type FileExplorerFolders = Map<FolderUuid, FileExplorerItem>;
 type StackItem =
   | { path: AbsolutePath; uuid: FolderUuid; requiresPlaceholderLoad: false }
-  | { path: AbsolutePath; parentUuid: FolderUuid; uuid?: FolderUuid; requiresPlaceholderLoad: true };
+  | { path: AbsolutePath; parentUuid: FolderUuid; ino: number; uuid?: FolderUuid; requiresPlaceholderLoad: true };
 
 export async function loadInMemoryPaths({ ctx }: { ctx: SyncContext }) {
   const files: FileExplorerFiles = new Map();
@@ -46,6 +47,7 @@ async function loadFolder({ ctx, folders, item }: { ctx: SyncContext; folders: F
 
   item.uuid = placeholder.uuid;
   folders.set(placeholder.uuid, { path: item.path, parentUuid: item.parentUuid });
+  LocalSync.FileIds.recordFileId({ ctx, value: item.ino, entry: { type: 'folder', uuid: placeholder.uuid } });
   return true;
 }
 
@@ -70,10 +72,11 @@ async function processChildren({
   });
 
   await loadFileExplorerFiles({
+    ctx,
     concurrency: VIRTUAL_DRIVE_TREE_TRAVERSAL_CONCURRENCY,
     files,
     items: items.files,
     parentUuid,
   });
-  return items.folders.map<StackItem>(({ path }) => ({ path, parentUuid, requiresPlaceholderLoad: true }));
+  return items.folders.map<StackItem>(({ path, stats }) => ({ path, parentUuid, ino: stats.ino, requiresPlaceholderLoad: true }));
 }

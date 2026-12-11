@@ -5,6 +5,7 @@ import { handleDehydrate } from '@/apps/sync-engine/callbacks/handle-dehydrate';
 import { throttleHydrate } from '@/apps/sync-engine/callbacks/handle-hydrate';
 import { SyncContext } from '@/apps/sync-engine/config';
 import { isTemporaryFile } from '@/apps/utils/isTemporalFile';
+import { LocalSync } from '@/backend/features';
 import { Drive } from '@/backend/features/drive';
 import { moveFile } from '@/backend/features/local-sync/watcher/events/rename-or-move/move-file';
 import { dirname } from '@/context/local/localFile/infrastructure/AbsolutePath';
@@ -89,6 +90,7 @@ async function handleNonPlaceholderFile(ctx: SyncContext, path: AbsolutePath) {
 
     if (file) {
       await Addon.convertToPlaceholder({ path, placeholderId: `FILE:${file.uuid}`, markInSync: false });
+      await LocalSync.FileIds.recordFileIdFromPath({ ctx, path, entry: { type: 'file', uuid: file.uuid } });
       await Drive.Actions.replaceFile({ ctx, path, uuid: file.uuid });
     } else {
       await Drive.Actions.createFile({ ctx, path, parentUuid });

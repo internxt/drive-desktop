@@ -1,15 +1,18 @@
 import { Stats } from 'node:fs';
 import { FileUuid } from '@/apps/main/database/entities/DriveFile';
 import { FolderUuid } from '@/apps/main/database/entities/DriveFolder';
+import { LocalSync } from '@/backend/features';
 import { abs } from '@/context/local/localFile/infrastructure/AbsolutePath';
 import { NodeWin } from '@/infra/node-win/node-win.module';
 import { PinState } from '@/node-win/types/placeholder.type';
-import { partialSpyOn, testSleep } from '@/tests/vitest/utils.helper.test';
+import { calls, mockProps, partialSpyOn, testSleep } from '@/tests/vitest/utils.helper.test';
 import { loadFileExplorerFiles } from './load-file-explorer-files';
 import { FileExplorerFiles } from './load-in-memory-paths';
 
 describe('load-file-explorer-files', () => {
   const getFileInfoMock = partialSpyOn(NodeWin, 'getFileInfo');
+  const recordFileIdMock = partialSpyOn(LocalSync.FileIds, 'recordFileId');
+  const { ctx } = mockProps<typeof loadFileExplorerFiles>({ ctx: { workspaceId: 'workspaceId' } });
   const parentUuid = 'parentUuid' as FolderUuid;
 
   function stats(props: Partial<Stats> = {}) {
@@ -31,13 +34,14 @@ describe('load-file-explorer-files', () => {
 
     // When
     await loadFileExplorerFiles({
+      ctx,
       concurrency: 20,
       files,
       parentUuid,
       items: [
-        { path: abs('/file1'), stats: stats({ mtimeMs: 1, size: 100 }) },
-        { path: abs('/file2'), stats: stats({ mtimeMs: 2, size: 200 }) },
-        { path: abs('/file3'), stats: stats({ mtimeMs: 3, size: 300 }) },
+        { path: abs('/file1'), stats: stats({ mtimeMs: 1, size: 100, ino: 1 }) },
+        { path: abs('/file2'), stats: stats({ mtimeMs: 2, size: 200, ino: 2 }) },
+        { path: abs('/file3'), stats: stats({ mtimeMs: 3, size: 300, ino: 3 }) },
       ],
     });
 
@@ -68,6 +72,11 @@ describe('load-file-explorer-files', () => {
         ],
       ]),
     );
+
+    calls(recordFileIdMock).toStrictEqual([
+      { ctx, value: 1, entry: { type: 'file', uuid: 'fileUuid1' } },
+      { ctx, value: 3, entry: { type: 'file', uuid: 'fileUuid3' } },
+    ]);
   });
 
   it.each([
@@ -78,7 +87,7 @@ describe('load-file-explorer-files', () => {
     const files: FileExplorerFiles = new Map();
     getFileInfoMock.mockResolvedValue({ data: { uuid: 'fileUuid' as FileUuid, onDiskSize: 10, pinState: PinState.AlwaysLocal } });
     // When
-    await loadFileExplorerFiles({ concurrency: 1, files, parentUuid, items: items.map((path) => ({ path, stats: stats() })) });
+    await loadFileExplorerFiles({ ctx, concurrency: 1, files, parentUuid, items: items.map((path) => ({ path, stats: stats() })) });
     // Then
     expect(files.get('fileUuid' as FileUuid)).toMatchObject({ path: '/file.docx' });
   });
@@ -88,7 +97,7 @@ describe('load-file-explorer-files', () => {
     const files: FileExplorerFiles = new Map();
     getFileInfoMock.mockResolvedValue({ data: { uuid: 'fileUuid' as FileUuid, onDiskSize: 10, pinState: PinState.AlwaysLocal } });
     // When
-    await loadFileExplorerFiles({ concurrency: 1, files, parentUuid, items: [{ path: abs('/.gitignore'), stats: stats() }] });
+    await loadFileExplorerFiles({ ctx, concurrency: 1, files, parentUuid, items: [{ path: abs('/.gitignore'), stats: stats() }] });
     // Then
     expect(files.get('fileUuid' as FileUuid)).toMatchObject({ path: '/.gitignore' });
   });
@@ -114,6 +123,7 @@ describe('load-file-explorer-files', () => {
 
     // When
     await loadFileExplorerFiles({
+      ctx,
       concurrency: 2,
       files,
       parentUuid,

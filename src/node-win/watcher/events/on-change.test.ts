@@ -2,6 +2,7 @@ import { FileUuid } from '@/apps/main/database/entities/DriveFile';
 import { FolderUuid } from '@/apps/main/database/entities/DriveFolder';
 import * as handleDehydrate from '@/apps/sync-engine/callbacks/handle-dehydrate';
 import * as throttleHydrate from '@/apps/sync-engine/callbacks/handle-hydrate';
+import { LocalSync } from '@/backend/features';
 import { Drive } from '@/backend/features/drive';
 import * as moveFile from '@/backend/features/local-sync/watcher/events/rename-or-move/move-file';
 import { abs } from '@/context/local/localFile/infrastructure/AbsolutePath';
@@ -23,6 +24,7 @@ describe('on-change', () => {
   const getByNameMock = partialSpyOn(SqliteModule.FileModule, 'getByName');
   const convertToPlaceholderMock = partialSpyOn(Addon, 'convertToPlaceholder');
   const moveFileMock = partialSpyOn(moveFile, 'moveFile');
+  const recordFileIdFromPathMock = partialSpyOn(LocalSync.FileIds, 'recordFileIdFromPath');
 
   const path = abs('/file.txt');
   let props: TestProps<typeof onChange>;
@@ -44,6 +46,7 @@ describe('on-change', () => {
     await onChange(props as any);
     // Then
     call(convertToPlaceholderMock).toStrictEqual({ path, placeholderId: 'FILE:uuid', markInSync: false });
+    call(recordFileIdFromPathMock).toMatchObject({ path, entry: { type: 'file', uuid: 'uuid' } });
     call(replaceFileMock).toMatchObject({ path, uuid: 'uuid' });
   });
 
