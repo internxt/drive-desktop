@@ -1,4 +1,5 @@
 import { FolderUuid } from '@/apps/main/database/entities/DriveFolder';
+import { LocalSync } from '@/backend/features';
 import { abs, AbsolutePath } from '@/context/local/localFile/infrastructure/AbsolutePath';
 import * as validateWindowsName from '@/context/virtual-drive/items/validate-windows-name';
 import { Addon } from '@/node-win/addon-wrapper';
@@ -12,6 +13,7 @@ describe('update-folder-placeholder', () => {
   const validateWindowsNameMock = partialSpyOn(validateWindowsName, 'validateWindowsName');
   const createFolderPlaceholderMock = partialSpyOn(Addon, 'createFolderPlaceholder');
   const checkIfMovedMock = partialSpyOn(checkIfMoved, 'checkIfMoved');
+  const recordFileIdFromPathMock = partialSpyOn(LocalSync.FileIds, 'recordFileIdFromPath');
 
   const date = '2000-01-01T00:00:00.000Z';
   const creationDate = '1999-01-01T00:00:00.000Z';
@@ -63,6 +65,7 @@ describe('update-folder-placeholder', () => {
       creationTime,
       lastWriteTime: modificationTime,
     });
+    call(recordFileIdFromPathMock).toMatchObject({ path: 'remotePath', entry: { type: 'folder', uuid: 'uuid' } });
   });
 
   it('should check if placeholder is moved or modified if it already exists locally', async () => {

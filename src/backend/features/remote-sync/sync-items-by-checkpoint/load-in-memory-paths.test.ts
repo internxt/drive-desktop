@@ -1,21 +1,23 @@
 import { FileUuid } from '@/apps/main/database/entities/DriveFile';
 import { FolderUuid } from '@/apps/main/database/entities/DriveFolder';
+import { LocalSync } from '@/backend/features';
 import { abs } from '@/context/local/localFile/infrastructure/AbsolutePath';
 import { StatError } from '@/infra/file-system/services/stat';
 import * as statReaddir from '@/infra/file-system/services/stat-readdir';
 import { NodeWin } from '@/infra/node-win/node-win.module';
 import { loggerMock } from '@/tests/vitest/mocks.helper.test';
-import { call, mockProps, partialSpyOn } from '@/tests/vitest/utils.helper.test';
+import { call, calls, mockProps, partialSpyOn } from '@/tests/vitest/utils.helper.test';
 import { loadInMemoryPaths } from './load-in-memory-paths';
 
 describe('load-in-memory-paths', () => {
   const statReaddirMock = partialSpyOn(statReaddir, 'statReaddir');
   const getFolderInfoMock = partialSpyOn(NodeWin, 'getFolderInfo');
   const getFileInfoMock = partialSpyOn(NodeWin, 'getFileInfo');
+  const recordFileIdMock = partialSpyOn(LocalSync.FileIds, 'recordFileId');
   const rootUuid = 'rootUuid' as FolderUuid;
 
   const props = mockProps<typeof loadInMemoryPaths>({
-    ctx: { rootPath: abs('/root'), rootUuid, abortController: new AbortController() },
+    ctx: { workspaceId: 'workspaceId', rootPath: abs('/root'), rootUuid, abortController: new AbortController() },
   });
 
   it('should iterate through folders and retrieve all files and folders with uuid', async () => {
@@ -23,7 +25,10 @@ describe('load-in-memory-paths', () => {
     statReaddirMock
       .mockResolvedValueOnce({
         files: [{ path: abs('/file1') }, { path: abs('/file2'), stats: {} }],
-        folders: [{ path: abs('/folder1') }, { path: abs('/folder2') }],
+        folders: [
+          { path: abs('/folder1'), stats: { ino: 11 } },
+          { path: abs('/folder2'), stats: { ino: 12 } },
+        ],
       })
       .mockResolvedValueOnce({
         files: [{ path: abs('/file3'), stats: {} }],
@@ -39,6 +44,12 @@ describe('load-in-memory-paths', () => {
     const { files, folders } = await loadInMemoryPaths(props);
     // Then
     expect(folders).toStrictEqual(new Map([['folderUuid', { path: '/folder1', parentUuid: rootUuid }]]));
+    calls(recordFileIdMock).toMatchObject([
+      { entry: { type: 'file', uuid: 'fileUuid2' } },
+      { value: 11, entry: { type: 'folder', uuid: 'folderUuid' } },
+      { entry: { type: 'file', uuid: 'fileUuid3' } },
+    ]);
+
     expect(files).toMatchObject(
       new Map([
         ['fileUuid2', { path: '/file2' }],
@@ -52,14 +63,17 @@ describe('load-in-memory-paths', () => {
     statReaddirMock
       .mockResolvedValueOnce({
         files: [],
-        folders: [{ path: abs('/folderA') }, { path: abs('/folderSkipped') }],
+        folders: [
+          { path: abs('/folderA'), stats: { ino: 21 } },
+          { path: abs('/folderSkipped'), stats: { ino: 22 } },
+        ],
       })
       .mockResolvedValueOnce({
         files: [],
-        folders: [{ path: abs('/folderA/folderB') }],
+        folders: [{ path: abs('/folderA/folderB'), stats: { ino: 23 } }],
       })
       .mockResolvedValueOnce({
-        files: [{ path: abs('/folderA/folderB/fileB'), stats: { mtimeMs: 1, size: 2 } }],
+        files: [{ path: abs('/folderA/folderB/fileB'), stats: { mtimeMs: 1, size: 2, ino: 24 } }],
         folders: [],
       });
 
@@ -77,6 +91,11 @@ describe('load-in-memory-paths', () => {
 
     // Then
     expect(statReaddirMock).toHaveBeenCalledTimes(3);
+    calls(recordFileIdMock).toMatchObject([
+      { value: 21, entry: { type: 'folder', uuid: 'folderAUuid' } },
+      { value: 23, entry: { type: 'folder', uuid: 'folderBUuid' } },
+      { value: 24, entry: { type: 'file', uuid: 'fileBUuid' } },
+    ]);
     expect(statReaddirMock).not.toHaveBeenCalledWith(expect.objectContaining({ folder: abs('/folderSkipped') }));
     expect(folders).toStrictEqual(
       new Map([

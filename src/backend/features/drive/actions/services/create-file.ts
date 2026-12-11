@@ -3,6 +3,7 @@ import { removeUploadIssues } from '@/apps/main/background-processes/issues';
 import { FileUuid } from '@/apps/main/database/entities/DriveFile';
 import { FolderUuid } from '@/apps/main/database/entities/DriveFolder';
 import { SyncContext } from '@/apps/sync-engine/config';
+import { LocalSync } from '@/backend/features';
 import { Sync } from '@/backend/features/sync';
 import { getCreateFileKey, getInFlightRequest } from '@/infra/drive-server-wip/in/get-in-flight-request';
 import { NodeWin } from '@/infra/node-win/node-win.module';
@@ -43,7 +44,7 @@ export async function createFile({ ctx, path, parentUuid, attempt }: Props) {
     if (!result?.file) return;
 
     const { file, version } = result;
-    await markFileCreated({ path, uuid: file.uuid });
+    await markFileCreated({ ctx, path, uuid: file.uuid });
 
     /**
      * v2.7.4 Victor Fernandez
@@ -80,9 +81,10 @@ async function waitAndCreateFile({ ctx, path, parentUuid, attempt }: Props) {
   return { file, version };
 }
 
-async function markFileCreated({ path, uuid }: { path: AbsolutePath; uuid: FileUuid }) {
+async function markFileCreated({ ctx, path, uuid }: { ctx: SyncContext; path: AbsolutePath; uuid: FileUuid }) {
   removeUploadIssues({ path });
   await Addon.convertToPlaceholder({ path, placeholderId: `FILE:${uuid}`, markInSync: true });
+  await LocalSync.FileIds.recordFileIdFromPath({ ctx, path, entry: { type: 'file', uuid } });
 }
 
 async function retryCreateFile({ ctx, path, parentUuid, attempt }: Props) {
