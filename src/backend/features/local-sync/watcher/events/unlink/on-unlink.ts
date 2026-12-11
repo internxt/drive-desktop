@@ -1,6 +1,9 @@
+import { Result } from '@internxt/drive-desktop-core/build/common/result';
 import { basename } from 'node:path';
 import { removeUploadIssues } from '@/apps/main/background-processes/issues';
 import { SyncContext } from '@/apps/sync-engine/config';
+import { LocalSync } from '@/backend/features';
+import { FileIdEntry } from '@/backend/features/local-sync/file-ids';
 import { isInsideUnreconciledFolder } from '@/backend/features/remote-sync/unreconciled-folders';
 import { AbsolutePath, dirname } from '@/context/local/localFile/infrastructure/AbsolutePath';
 import { deleteFileByUuid, deleteFolderByUuid } from '@/infra/drive-server-wip/out/ipc-main';
@@ -11,11 +14,14 @@ type Props = {
   ctx: SyncContext;
   path: AbsolutePath;
   type: 'file' | 'folder';
+  internalId: number;
 };
 
-export async function onUnlink({ ctx, path, type }: Props) {
+export async function onUnlink({ ctx, path, type, internalId }: Props) {
   // Files that failed to upload are not in sqlite, so the function returns before reaching the delete
   removeUploadIssues({ path });
+
+  const entry = takeFileIdEntry({ ctx, internalId });
 
   /**
    * v2.6.13 Victor Fernandez
@@ -34,34 +40,60 @@ export async function onUnlink({ ctx, path, type }: Props) {
   const { data: parentInfo } = await NodeWin.getFolderInfo({ ctx, path: parentPath });
   if (!parentInfo) return;
 
-  const parentUuid = parentInfo.uuid;
-  const name = basename(path);
-
-  if (type === 'folder') {
-    // Since the item is deleted we cannot obtain the placeholderId from the file explorer
-    // and we need to obtain it from the sqlite.
-    const { data: folder } = await SqliteModule.FolderModule.getByName({ parentUuid, plainName: name });
-    if (!folder) return;
-    if (isBeingPreserved({ ctx, itemType: 'folder', uuid: folder.uuid })) return;
-
-    ctx.logger.debug({ msg: 'Folder unlinked', path });
-    await deleteFolderByUuid({ ctx, path, uuid: folder.uuid });
+  /**
+   * v2.7.5 Victor Fernandez
+   * Since the item is deleted we cannot read its placeholderId from the file explorer. We used to
+   * look it up by name in sqlite, but when an item is replaced from the web the new one has the
+   * same name and we trashed it. So we resolve the item by its file id, and skip it if we do not know it.
+   */
+  if (!entry || entry.type !== type) {
+    ctx.logger.warn({ msg: 'Unlink skipped, unknown file id', path, type, internalId, entry });
     return;
   }
 
-  const { data: file } = await SqliteModule.FileModule.getByName({ parentUuid, nameWithExtension: name });
-  if (!file) return;
-  if (isBeingPreserved({ ctx, itemType: 'file', uuid: file.uuid })) return;
+  const { data: item } = await getItem({ entry });
+  if (item?.status !== 'EXISTS') return;
 
-  ctx.logger.debug({ msg: 'File unlinked', path });
-  await deleteFileByUuid({ ctx, path, uuid: file.uuid });
+  /**
+   * v2.7.5 Victor Fernandez
+   * Until the addon returns the exact file id, both the watcher and stat round file ids above 2^53,
+   * so two items may share one. Trash only the item that matches the deleted path.
+   */
+  if (item.parentUuid !== parentInfo.uuid || item.name !== basename(path)) {
+    ctx.logger.warn({ msg: 'Unlink skipped, file id points to another item', path, type, uuid: entry.uuid });
+    return;
+  }
+
+  if (isBeingPreserved({ ctx, itemType: entry.type, uuid: entry.uuid })) return;
+
+  ctx.logger.debug({ msg: 'Item unlinked', path, type });
+
+  if (entry.type === 'folder') {
+    await deleteFolderByUuid({ ctx, path, uuid: entry.uuid });
+  } else {
+    await deleteFileByUuid({ ctx, path, uuid: entry.uuid });
+  }
+}
+
+function takeFileIdEntry({ ctx, internalId }: { ctx: SyncContext; internalId: number }) {
+  const fileId = LocalSync.FileIds.parseFileId({ value: internalId });
+  if (Result.isError(fileId)) return;
+
+  const entry = LocalSync.FileIds.getFileId({ ctx, fileId: fileId.data });
+  LocalSync.FileIds.deleteFileId({ ctx, fileId: fileId.data });
+  return entry;
+}
+
+function getItem({ entry }: { entry: FileIdEntry }) {
+  if (entry.type === 'folder') return SqliteModule.FolderModule.getByUuid({ uuid: entry.uuid });
+  return SqliteModule.FileModule.getByUuid({ uuid: entry.uuid });
 }
 
 /**
  * v2.7.2 Alexis Mora
  * Recovery sync moves items out of the sync root before marking them as removed, and the watcher reports that move as a delete,
  * also when the event is queued or arrives late. Those items are skipped so preserving them never sends them to the remote trash.
- * Once the move is done the item is no longer EXISTS, so the lookups by name above already ignore it.
+ * Once the move is done the item is no longer EXISTS, so the status check above already ignores it.
  * If the check fails the delete is skipped too: a skipped delete is undone by the next placeholder refresh, a wrong remote trash is not.
  */
 function isBeingPreserved({ ctx, itemType, uuid }: { ctx: SyncContext; itemType: 'file' | 'folder'; uuid: string }) {
