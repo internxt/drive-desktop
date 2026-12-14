@@ -41,7 +41,7 @@ export async function loadFileExplorerFiles({
           pinState: placeholder.pinState,
         });
 
-        LocalSync.FileIds.recordFileId({ ctx, value: stats.ino, entry: { type: 'file', uuid: placeholder.uuid } });
+        LocalSync.FileIds.recordFileId({ ctx, value: placeholder.fileId, entry: { type: 'file', uuid: placeholder.uuid } });
       }
     }
   }

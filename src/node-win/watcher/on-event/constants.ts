@@ -16,7 +16,7 @@ export const WATCHER_DRAIN_BATCH_SIZE = 32;
  * item should next be considered for processing.
  */
 export type PendingEventEntry = {
-  internalId: number;
+  internalId: bigint;
   readyAt: number;
   version: number;
 };

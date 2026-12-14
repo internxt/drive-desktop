@@ -28,6 +28,7 @@ export async function getFolderInfo({ ctx, path }: TProps) {
         pinState: PinState.Excluded,
         inSyncState: InSyncState.Sync,
         onDiskSize: 0,
+        fileId: undefined,
       },
     };
   }

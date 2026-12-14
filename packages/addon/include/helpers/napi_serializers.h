@@ -57,6 +57,13 @@ inline void napiSetInt64(napi_env env, napi_value obj, const char* key, LONGLONG
     napi_set_named_property(env, obj, key, val);
 }
 
+inline void napiSetBigUint64(napi_env env, napi_value obj, const char* key, uint64_t value)
+{
+    napi_value val;
+    napi_create_bigint_uint64(env, value, &val);
+    napi_set_named_property(env, obj, key, val);
+}
+
 inline void napiSetDouble(napi_env env, napi_value obj, const char* key, double value)
 {
     napi_value val;

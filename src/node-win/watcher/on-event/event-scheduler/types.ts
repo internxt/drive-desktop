@@ -57,7 +57,7 @@ export type SchedulerState = {
   /** Standard async worker queue; it owns global concurrency and queued work. */
   readonly workQueue: QueueObject<ScheduledWork>;
   /** IDs with an older event currently in flight. */
-  readonly activeIds: Set<number>;
+  readonly activeIds: Set<bigint>;
   timer: NodeJS.Timeout | undefined;
   timerDueAt: number | undefined;
   promotionScheduled: boolean;

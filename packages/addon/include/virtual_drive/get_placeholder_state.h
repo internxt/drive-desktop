@@ -6,6 +6,7 @@ struct FileState {
     CF_PIN_STATE pinState;
     CF_IN_SYNC_STATE inSyncState;
     LONGLONG onDiskSize;
+    uint64_t fileId;
 };
 
 template <>
@@ -20,6 +21,7 @@ struct NapiSerializer<FileState> {
         napiSetUint32(env, obj, "pinState", static_cast<uint32_t>(fileState.pinState));
         napiSetUint32(env, obj, "inSyncState", static_cast<uint32_t>(fileState.inSyncState));
         napiSetInt64(env, obj, "onDiskSize", fileState.onDiskSize);
+        napiSetBigUint64(env, obj, "fileId", fileState.fileId);
 
         return obj;
     }
@@ -54,6 +56,7 @@ inline FileState getPlaceholderInfo(const std::wstring& path)
     result.pinState = info->PinState;
     result.inSyncState = info->InSyncState;
     result.onDiskSize = info->OnDiskDataSize.QuadPart;
+    result.fileId = static_cast<uint64_t>(info->FileId.QuadPart);
     return result;
 }
 

@@ -11,7 +11,7 @@ const event: Watcher.SuccessEvent = {
   type: 'file',
   path: 'C:/Sync/file.txt' as AbsolutePath,
   size: 1,
-  internalId: 1,
+  internalId: 1n,
   ctimeMs: 0,
   mtimeMs: 0,
   observedAtMs: 0,

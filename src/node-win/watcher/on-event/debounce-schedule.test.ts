@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PendingEventEntry } from './constants';
 import { createDebounceSchedule } from './debounce-schedule';
 
-const entry = (readyAt: number): PendingEventEntry => ({ internalId: readyAt, readyAt, version: 1 });
+const entry = (readyAt: number): PendingEventEntry => ({ internalId: BigInt(readyAt), readyAt, version: 1 });
 
 describe('debounce schedule', () => {
   it('always exposes and takes the next deadline first', () => {

@@ -13,7 +13,7 @@ import type { ObservedWatcherEvent, PendingEvent } from './types';
  * simpler than supporting arbitrary removal from the heap on every update.
  */
 export function createPendingEvents() {
-  const items = new Map<number, PendingEvent>();
+  const items = new Map<bigint, PendingEvent>();
   const deadlines = createDebounceSchedule();
   const nextPendingDeadline = () => {
     discardStaleDeadlines(items, deadlines);
@@ -38,11 +38,11 @@ export function createPendingEvents() {
       return items.get(next.internalId);
     },
 
-    get(internalId: number) {
+    get(internalId: bigint) {
       return items.get(internalId);
     },
 
-    delete(internalId: number) {
+    delete(internalId: bigint) {
       items.delete(internalId);
     },
 
@@ -57,7 +57,7 @@ export function createPendingEvents() {
   };
 }
 
-function discardStaleDeadlines(items: Map<number, PendingEvent>, deadlines: ReturnType<typeof createDebounceSchedule>) {
+function discardStaleDeadlines(items: Map<bigint, PendingEvent>, deadlines: ReturnType<typeof createDebounceSchedule>) {
   let next = deadlines.peek();
   while (next && !isCurrentPendingEntry(items, next)) {
     deadlines.pop();
@@ -65,7 +65,7 @@ function discardStaleDeadlines(items: Map<number, PendingEvent>, deadlines: Retu
   }
 }
 
-function isCurrentPendingEntry(items: Map<number, PendingEvent>, entry: PendingEventEntry) {
+function isCurrentPendingEntry(items: Map<bigint, PendingEvent>, entry: PendingEventEntry) {
   const item = items.get(entry.internalId);
   return item?.version === entry.version && item.state === 'pending';
 }

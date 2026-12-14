@@ -2,8 +2,6 @@ import { Result } from '@internxt/drive-desktop-core/build/common/result';
 import { FileUuid } from '@/apps/main/database/entities/DriveFile';
 import { FolderUuid } from '@/apps/main/database/entities/DriveFolder';
 import { abs } from '@/context/local/localFile/infrastructure/AbsolutePath';
-import { fileSystem } from '@/infra/file-system/file-system.module';
-import { StatError } from '@/infra/file-system/services/stat';
 import { NodeWin } from '@/infra/node-win/node-win.module';
 import { GetFileInfoError } from '@/infra/node-win/services/get-file-info';
 import { loggerMock } from '@/tests/vitest/mocks.helper.test';
@@ -15,7 +13,6 @@ import { recordFileIdFromPath } from './record-file-id-from-path';
 describe('record-file-id-from-path', () => {
   const getFileInfoMock = partialSpyOn(NodeWin, 'getFileInfo');
   const getFolderInfoMock = partialSpyOn(NodeWin, 'getFolderInfo');
-  const statMock = partialSpyOn(fileSystem, 'stat');
   const recordFileIdMock = partialSpyOn(recordFileId, 'recordFileId');
 
   const path = abs('/root/file');
@@ -24,8 +21,7 @@ describe('record-file-id-from-path', () => {
 
   beforeEach(() => {
     props = mockProps<typeof recordFileIdFromPath>({ ctx: { logger: loggerMock }, path, entry: fileEntry });
-    getFileInfoMock.mockResolvedValue({ data: { uuid: 'fileUuid' as FileUuid } });
-    statMock.mockResolvedValue({ data: { ino: 123 } });
+    getFileInfoMock.mockResolvedValue({ data: { uuid: 'fileUuid' as FileUuid, fileId: 123n } });
     recordFileIdMock.mockReturnValue(Result.ok('123' as FileId));
   });
 
@@ -33,19 +29,19 @@ describe('record-file-id-from-path', () => {
     // When
     await recordFileIdFromPath(props);
     // Then
-    call(statMock).toStrictEqual({ absolutePath: path });
-    call(recordFileIdMock).toStrictEqual({ ctx: props.ctx, value: 123, entry: fileEntry });
+    call(getFileInfoMock).toStrictEqual({ path });
+    call(recordFileIdMock).toStrictEqual({ ctx: props.ctx, value: 123n, entry: fileEntry });
   });
 
   it('should read a folder placeholder as a folder', async () => {
     // Given
     props.entry = { type: 'folder', uuid: 'folderUuid' as FolderUuid };
-    getFolderInfoMock.mockResolvedValue({ data: { uuid: 'folderUuid' as FolderUuid } });
+    getFolderInfoMock.mockResolvedValue({ data: { uuid: 'folderUuid' as FolderUuid, fileId: 456n } });
     // When
     await recordFileIdFromPath(props);
     // Then
     calls(getFileInfoMock).toHaveLength(0);
-    call(recordFileIdMock).toMatchObject({ value: 123, entry: { type: 'folder', uuid: 'folderUuid' } });
+    call(recordFileIdMock).toMatchObject({ value: 456n, entry: { type: 'folder', uuid: 'folderUuid' } });
   });
 
   it('should not record anything when the path belongs to another item', async () => {
@@ -55,7 +51,6 @@ describe('record-file-id-from-path', () => {
     const result = await recordFileIdFromPath(props);
     // Then
     expect(Result.isError(result)).toBe(true);
-    calls(statMock).toHaveLength(0);
     calls(recordFileIdMock).toHaveLength(0);
     call(loggerMock.warn).toMatchObject({ msg: 'Could not record file id', path, uuid: 'fileUuid' });
   });
@@ -64,17 +59,6 @@ describe('record-file-id-from-path', () => {
     // Given
     const error = new GetFileInfoError('NOT_A_PLACEHOLDER');
     getFileInfoMock.mockResolvedValue({ error });
-    // When
-    const result = await recordFileIdFromPath(props);
-    // Then
-    expect(result).toStrictEqual(Result.err(error));
-    calls(recordFileIdMock).toHaveLength(0);
-  });
-
-  it('should return the error when the path cannot be stat', async () => {
-    // Given
-    const error = new StatError('NON_EXISTS');
-    statMock.mockResolvedValue({ error });
     // When
     const result = await recordFileIdFromPath(props);
     // Then

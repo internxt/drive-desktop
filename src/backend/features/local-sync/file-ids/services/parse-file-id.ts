@@ -6,10 +6,7 @@ type Props = {
 };
 
 export function parseFileId({ value }: Props): Result<FileId, Error> {
-  const isValidBigint = typeof value === 'bigint' && value > 0n;
-  const isValidNumber = typeof value === 'number' && Number.isInteger(value) && value > 0;
-
-  if (!isValidBigint && !isValidNumber) {
+  if (typeof value !== 'bigint' || value <= 0n) {
     return Result.err(new Error(`Invalid file id: ${String(value)}`));
   }
 

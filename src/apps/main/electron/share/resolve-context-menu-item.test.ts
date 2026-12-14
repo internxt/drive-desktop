@@ -19,6 +19,7 @@ describe('resolveContextMenuItem', () => {
     pinState: PinState.Unspecified,
     inSyncState: InSyncState.Sync,
     onDiskSize: 0,
+    fileId: 1n,
   };
 
   beforeEach(() => {

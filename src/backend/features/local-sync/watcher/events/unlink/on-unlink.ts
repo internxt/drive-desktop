@@ -1,20 +1,18 @@
 import { Result } from '@internxt/drive-desktop-core/build/common/result';
-import { basename } from 'node:path';
 import { removeUploadIssues } from '@/apps/main/background-processes/issues';
 import { SyncContext } from '@/apps/sync-engine/config';
 import { LocalSync } from '@/backend/features';
 import { FileIdEntry } from '@/backend/features/local-sync/file-ids';
 import { isInsideUnreconciledFolder } from '@/backend/features/remote-sync/unreconciled-folders';
-import { AbsolutePath, dirname } from '@/context/local/localFile/infrastructure/AbsolutePath';
+import { AbsolutePath } from '@/context/local/localFile/infrastructure/AbsolutePath';
 import { deleteFileByUuid, deleteFolderByUuid } from '@/infra/drive-server-wip/out/ipc-main';
-import { NodeWin } from '@/infra/node-win/node-win.module';
 import { SqliteModule } from '@/infra/sqlite/sqlite.module';
 
 type Props = {
   ctx: SyncContext;
   path: AbsolutePath;
   type: 'file' | 'folder';
-  internalId: number;
+  internalId: bigint;
 };
 
 export async function onUnlink({ ctx, path, type, internalId }: Props) {
@@ -35,11 +33,6 @@ export async function onUnlink({ ctx, path, type, internalId }: Props) {
     return;
   }
 
-  // Get parent placeholderId from the file explorer.
-  const parentPath = dirname(path);
-  const { data: parentInfo } = await NodeWin.getFolderInfo({ ctx, path: parentPath });
-  if (!parentInfo) return;
-
   /**
    * v2.7.5 Victor Fernandez
    * Since the item is deleted we cannot read its placeholderId from the file explorer. We used to
@@ -54,11 +47,6 @@ export async function onUnlink({ ctx, path, type, internalId }: Props) {
   const { data: item } = await getItem({ entry });
   if (item?.status !== 'EXISTS') return;
 
-  if (item.parentUuid !== parentInfo.uuid || item.name !== basename(path)) {
-    ctx.logger.warn({ msg: 'Unlink skipped, file id points to another item', path, type, uuid: entry.uuid });
-    return;
-  }
-
   if (isBeingPreserved({ ctx, itemType: entry.type, uuid: entry.uuid })) return;
 
   ctx.logger.debug({ msg: 'Item unlinked', path, type });
@@ -70,7 +58,7 @@ export async function onUnlink({ ctx, path, type, internalId }: Props) {
   }
 }
 
-function takeFileIdEntry({ ctx, internalId }: { ctx: SyncContext; internalId: number }) {
+function takeFileIdEntry({ ctx, internalId }: { ctx: SyncContext; internalId: bigint }) {
   const fileId = LocalSync.FileIds.parseFileId({ value: internalId });
   if (Result.isError(fileId)) return;
 
