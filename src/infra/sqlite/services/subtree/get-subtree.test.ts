@@ -135,6 +135,23 @@ describe('get-subtree', () => {
     expect(data).toStrictEqual({ files: [], folders: [] });
   });
 
+  it('skips invalid rows and logs how many were skipped', () => {
+    // Given
+    insertFolder({ uuid: 'a', parentUuid: 'root' });
+    insertFile({ uuid: 'valid', folderUuid: 'root' });
+    insertFile({ uuid: 'invalid', folderUuid: 'a' });
+    insertFolder({ uuid: 'invalidFolder', parentUuid: 'root' });
+    insertFile({ uuid: 'insideInvalidFolder', folderUuid: 'invalidFolder' });
+    db.prepare("UPDATE drive_file SET size = 'not a number' WHERE uuid = 'invalid'").run();
+    db.prepare("UPDATE drive_folder SET status = 'not a status' WHERE uuid = 'invalidFolder'").run();
+    // When
+    const { data } = getSubtree(props);
+    // Then
+    expect(uuids(data?.folders)).toStrictEqual(['a']);
+    expect(uuids(data?.files)).toStrictEqual(['valid']);
+    call(loggerMock.warn).toMatchObject({ msg: 'Skipped invalid rows getting subtree', invalidRows: 2 });
+  });
+
   it('returns UNKNOWN when error is thrown', () => {
     // Given
     props.userUuid = (() => null) as any;
