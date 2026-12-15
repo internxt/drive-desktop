@@ -1,7 +1,7 @@
 import { FolderNode, walkSubtree } from './walk-subtree';
 
 describe('walk-subtree', () => {
-  function node(uuid: string, parentUuid: string | null, status = 'EXISTS'): FolderNode {
+  function node(uuid: string, parentUuid: string, status = 'EXISTS'): FolderNode {
     return { uuid, parentUuid, status };
   }
 
@@ -18,7 +18,7 @@ describe('walk-subtree', () => {
 
   it('returns the folders under the root at any depth and not the ones of other trees', () => {
     // Given
-    const nodes = [node('a', 'root'), node('a1', 'a'), node('a1a', 'a1'), node('backup', 'backupRoot'), node('orphan', null)];
+    const nodes = [node('a', 'root'), node('a1', 'a'), node('a1a', 'a1'), node('backup', 'backupRoot')];
     // When
     const result = walkSubtree({ nodes, rootUuid: 'root' });
     // Then

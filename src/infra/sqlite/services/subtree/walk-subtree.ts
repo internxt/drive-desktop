@@ -1,11 +1,11 @@
 export type FolderNode = {
   uuid: string;
-  parentUuid: string | null;
+  parentUuid: string;
   status: string;
 };
 
 /**
- * v2.7.4 Victor Fernandez
+ * v2.7.5 Victor Fernandez
  * Same rules as the refresh and backup walks: they visit the children of the root and of existing folders whatever their
  * status, because they remove the placeholder of a deleted child but never go inside it.
  * A folder is only entered once, so a damaged database with a cycle of folders does not loop forever.
@@ -13,7 +13,6 @@ export type FolderNode = {
 export function walkSubtree({ nodes, rootUuid }: { nodes: FolderNode[]; rootUuid: string }) {
   const children = new Map<string, FolderNode[]>();
   for (const node of nodes) {
-    if (!node.parentUuid) continue;
     const siblings = children.get(node.parentUuid);
     if (siblings) siblings.push(node);
     else children.set(node.parentUuid, [node]);
