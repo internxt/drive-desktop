@@ -4,6 +4,7 @@ import { loadInMemoryPaths } from '@/backend/features/remote-sync/sync-items-by-
 import { VIRTUAL_DRIVE_TREE_TRAVERSAL_CONCURRENCY } from '@/backend/features/virtual-drive/tree-traversal/concurrency';
 import { traverse } from '@/context/virtual-drive/items/application/Traverser';
 import { measurePerfomance } from '@/core/utils/measure-performance';
+import { runOneAtATimeByKey } from '@/core/utils/run-one-at-a-time-by-key';
 import { SqliteModule } from '@/infra/sqlite/sqlite.module';
 import { SyncContext } from './config';
 
@@ -12,52 +13,27 @@ type Props = {
   isFirstExecution: boolean;
 };
 
-type Request = { isFirstExecution: boolean; resolvers: Array<(result: Result<boolean, Error>) => void> };
-type Queue = { pending?: Request };
-
 /**
- * v2.7.4 Victor Fernandez
+ * v2.7.5 Victor Fernandez
  * Remote sync and recovery sync do not overlap, but their refreshes can: the startup refresh does not use the sync
  * status, and remote sync sets SYNCED before its refresh, so a scheduled or manual sync, or a recovery, can start while
- * a refresh is running. Every pass loads the whole database in memory, so overlapping passes crashed the app with out
- * of memory on big accounts.
- * Only one pass runs per context. Requests that arrive meanwhile are merged into a single pass that starts after it,
- * not answered with the running one, because they may come from database changes that pass did not see.
+ * a refresh is running. Every refresh loads the whole database in memory, so overlapping refreshes crashed the app with
+ * out of memory on big accounts.
+ * Only one refresh runs per context, and a merged refresh is a startup refresh if any of the merged requests was.
  */
-const queues = new WeakMap<SyncContext, Queue>();
+const refreshOneAtATime = runOneAtATimeByKey<SyncContext, boolean, boolean>({
+  run: ({ key, input }) => refresh({ ctx: key, isFirstExecution: input }),
+  merge: ({ pending, next }) => pending || next,
+});
 
 export function refreshItemPlaceholders({ ctx, isFirstExecution }: Props): Promise<Result<boolean, Error>> {
-  return new Promise((resolve) => {
-    const queue = queues.get(ctx);
-
-    if (queue) {
-      queue.pending ??= { isFirstExecution: false, resolvers: [] };
-      queue.pending.isFirstExecution ||= isFirstExecution;
-      queue.pending.resolvers.push(resolve);
-      return;
-    }
-
-    const newQueue: Queue = { pending: { isFirstExecution, resolvers: [resolve] } };
-    queues.set(ctx, newQueue);
-    void runQueue({ ctx, queue: newQueue });
-  });
+  return refreshOneAtATime({ key: ctx, input: isFirstExecution });
 }
 
-async function runQueue({ ctx, queue }: { ctx: SyncContext; queue: Queue }) {
-  while (queue.pending) {
-    const { isFirstExecution, resolvers } = queue.pending;
-    queue.pending = undefined;
+async function refresh({ ctx, isFirstExecution }: Props): Promise<Result<boolean, Error>> {
+  const { signal } = ctx.abortController;
+  if (signal.aborted) return Result.err(signal.reason instanceof Error ? signal.reason : new Error(String(signal.reason)));
 
-    const result = ctx.abortController.signal.aborted
-      ? Result.err(ctx.abortController.signal.reason as Error)
-      : await runPass({ ctx, isFirstExecution });
-    for (const resolve of resolvers) resolve(result);
-  }
-
-  queues.delete(ctx);
-}
-
-async function runPass({ ctx, isFirstExecution }: Props): Promise<Result<boolean, Error>> {
   try {
     const time = await measurePerfomance(async () => {
       const [database, fileExplorer] = await Promise.all([getDatabaseItems({ ctx }), loadInMemoryPaths({ ctx })]);
