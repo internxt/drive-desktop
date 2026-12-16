@@ -35,7 +35,6 @@ export function insertFile(file: Partial<DriveFile> & Pick<DriveFile, 'uuid'>) {
     workspaceId: scope.workspaceId,
     fileId: 'fileId',
     size: 1024,
-    folderId: 1,
     userUuid: scope.userUuid,
     modificationTime: BEFORE_CHECKPOINT,
     creationTime: BEFORE_CHECKPOINT,
@@ -45,14 +44,12 @@ export function insertFile(file: Partial<DriveFile> & Pick<DriveFile, 'uuid'>) {
 
 export function insertFolder(folder: Partial<DriveFolder> & Pick<DriveFolder, 'uuid'>) {
   db.prepare(upsertFolderQuery).run({
-    id: 1,
     status: 'EXISTS',
     plainName: 'folder',
     createdAt: BEFORE_CHECKPOINT,
     updatedAt: BEFORE_CHECKPOINT,
     parentUuid: 'parentUuid',
     workspaceId: scope.workspaceId,
-    parentId: 1,
     userUuid: scope.userUuid,
     creationTime: BEFORE_CHECKPOINT,
     modificationTime: BEFORE_CHECKPOINT,

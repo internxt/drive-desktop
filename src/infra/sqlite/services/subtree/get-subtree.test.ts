@@ -8,14 +8,11 @@ import { getSubtree } from './get-subtree';
 
 describe('get-subtree', () => {
   const date = new Date().toISOString();
-  let nextFolderId = 1;
 
   function insertFolder(folder: Pick<DriveFolder, 'uuid' | 'parentUuid'> & Partial<DriveFolder>) {
     db.prepare(upsertFolderQuery).run({
-      id: nextFolderId++,
       status: 'EXISTS',
       plainName: folder.uuid,
-      parentId: 0,
       userUuid: 'userUuid',
       workspaceId: 'workspaceId',
       createdAt: date,
@@ -31,7 +28,6 @@ describe('get-subtree', () => {
       status: 'EXISTS',
       fileId: 'fileId',
       size: 1024,
-      folderId: 1,
       userUuid: 'userUuid',
       workspaceId: 'workspaceId',
       createdAt: date,
