@@ -1,3 +1,5 @@
+import { indexByParentUuid } from '@/core/utils/index-by-parent-uuid';
+
 export type FolderNode = {
   uuid: string;
   parentUuid: string;
@@ -11,12 +13,7 @@ export type FolderNode = {
  * A folder is only entered once, so a damaged database with a cycle of folders does not loop forever.
  */
 export function walkSubtree({ nodes, rootUuid }: { nodes: FolderNode[]; rootUuid: string }) {
-  const children = new Map<string, FolderNode[]>();
-  for (const node of nodes) {
-    const siblings = children.get(node.parentUuid);
-    if (siblings) siblings.push(node);
-    else children.set(node.parentUuid, [node]);
-  }
+  const children = indexByParentUuid(nodes);
 
   const folderUuids = new Set<string>();
   const parentUuids = new Set([rootUuid]);
