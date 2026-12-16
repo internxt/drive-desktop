@@ -40,23 +40,19 @@ describe('refresh-item-placeholders', () => {
     expect(props.ctx.logger.error).toHaveBeenCalledWith({ msg: 'Error refreshing item placeholders', error });
   });
 
-  it('runs a merged refresh as a startup refresh when one of the merged requests is', async () => {
+  it('runs each request after the previous one with its own isFirstExecution', async () => {
     // Given
     const pass = Promise.withResolvers<undefined>();
     traverseMock.mockReturnValueOnce(pass.promise);
-    const results = [
-      refreshItemPlaceholders(props),
-      refreshItemPlaceholders({ ...props, isFirstExecution: false }),
-      refreshItemPlaceholders({ ...props, isFirstExecution: true }),
-    ];
-    // When
+    const results = [refreshItemPlaceholders({ ...props, isFirstExecution: true }), refreshItemPlaceholders(props)];
     await vi.waitFor(() => expect(traverseMock).toHaveBeenCalledTimes(1));
+    // When
     pass.resolve(undefined);
     await Promise.all(results);
     // Then
     expect(traverseMock).toHaveBeenCalledTimes(2);
-    expect(traverseMock).toHaveBeenNthCalledWith(1, expect.objectContaining({ isFirstExecution: false }));
-    expect(traverseMock).toHaveBeenNthCalledWith(2, expect.objectContaining({ isFirstExecution: true }));
+    expect(traverseMock).toHaveBeenNthCalledWith(1, expect.objectContaining({ isFirstExecution: true }));
+    expect(traverseMock).toHaveBeenNthCalledWith(2, expect.objectContaining({ isFirstExecution: false }));
   });
 
   it('returns the abort reason without refreshing when the context is aborted', async () => {
