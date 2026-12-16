@@ -15,10 +15,9 @@ describe('Device Service', () => {
 
   const deviceMock = {
     plainName: 'name',
-    id: 1,
     uuid: 'test-uuid',
     bucket: 'test-bucket',
-    removed: false,
+    status: 'EXISTS' as const,
     hasBackups: true,
     lastBackupAt: '2023-01-01',
   };
