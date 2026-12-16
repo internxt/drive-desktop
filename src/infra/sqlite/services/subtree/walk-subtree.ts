@@ -5,7 +5,7 @@ export type FolderNode = {
 };
 
 /**
- * v2.7.5 Victor Fernandez
+ * v2.7.4 Victor Fernandez
  * Same rules as the refresh and backup walks: they visit the children of the root and of existing folders whatever their
  * status, because they remove the placeholder of a deleted child but never go inside it.
  * A folder is only entered once, so a damaged database with a cycle of folders does not loop forever.

@@ -24,7 +24,7 @@ type Subtree = {
 const folderNodeSchema = folderRowSchema.pick({ uuid: true, parentUuid: true, status: true });
 
 /**
- * v2.7.5 Victor Fernandez
+ * v2.7.4 Victor Fernandez
  * The refresh and the backups only walk the tree under their root, but the database also holds every backup and every
  * deleted item, and loading all of it at once crashed the app with out of memory on big accounts.
  * The tree is walked in memory over a light list of folders because there is no index by parent, and a recursive query
