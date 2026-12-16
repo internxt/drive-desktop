@@ -14,16 +14,11 @@ type Props = {
 };
 
 /**
- * v2.7.5 Victor Fernandez
- * Remote sync and recovery sync do not overlap, but their refreshes can: the startup refresh does not use the sync
- * status, and remote sync sets SYNCED before its refresh, so a scheduled or manual sync, or a recovery, can start while
- * a refresh is running. Every refresh loads the whole database in memory, so overlapping refreshes crashed the app with
- * out of memory on big accounts.
- * Only one refresh runs per context, and a merged refresh is a startup refresh if any of the merged requests was.
+ * v2.7.4 Victor Fernandez
+ * Overlapping refreshes of the same context crashed the app with out of memory on big accounts, so they run one at a time.
  */
 const refreshOneAtATime = runOneAtATimeByKey<SyncContext, boolean, boolean>({
   run: ({ key, input }) => refresh({ ctx: key, isFirstExecution: input }),
-  merge: ({ pending, next }) => pending || next,
 });
 
 export function refreshItemPlaceholders({ ctx, isFirstExecution }: Props): Promise<Result<boolean, Error>> {
