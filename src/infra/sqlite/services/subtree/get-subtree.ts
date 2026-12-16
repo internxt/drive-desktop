@@ -41,15 +41,13 @@ export function getSubtree({ userUuid, workspaceId, rootUuid, onlyExists = false
     const statusFilter = onlyExists ? "AND status = 'EXISTS'" : '';
 
     const files: SimpleDriveFile[] = [];
-    const fileRows = db
-      .prepare(
-        `SELECT * FROM drive_file
-         WHERE userUuid = :userUuid
-           AND workspaceId = :workspaceId
-           AND folderUuid IN (SELECT value FROM json_each(:uuids))
-           ${statusFilter}`,
-      )
-      .iterate({ userUuid, workspaceId, uuids: JSON.stringify(parentUuids) });
+    const filesQuery = `
+      SELECT * FROM drive_file
+      WHERE userUuid = :userUuid
+        AND workspaceId = :workspaceId
+        AND folderUuid IN (SELECT value FROM json_each(:uuids))
+        ${statusFilter}`;
+    const fileRows = db.prepare(filesQuery).iterate({ userUuid, workspaceId, uuids: JSON.stringify(parentUuids) });
     for (const row of fileRows) {
       const parsed = fileRowSchema.safeParse(row);
       if (parsed.success) files.push(parseFile({ data: parsed.data }));
@@ -57,15 +55,13 @@ export function getSubtree({ userUuid, workspaceId, rootUuid, onlyExists = false
     }
 
     const folders: SimpleDriveFolder[] = [];
-    const folderRows = db
-      .prepare(
-        `SELECT * FROM drive_folder
-         WHERE userUuid = :userUuid
-           AND workspaceId = :workspaceId
-           AND uuid IN (SELECT value FROM json_each(:uuids))
-           ${statusFilter}`,
-      )
-      .iterate({ userUuid, workspaceId, uuids: JSON.stringify(folderUuids) });
+    const foldersQuery = `
+      SELECT * FROM drive_folder
+      WHERE userUuid = :userUuid
+        AND workspaceId = :workspaceId
+        AND uuid IN (SELECT value FROM json_each(:uuids))
+        ${statusFilter}`;
+    const folderRows = db.prepare(foldersQuery).iterate({ userUuid, workspaceId, uuids: JSON.stringify(folderUuids) });
     for (const row of folderRows) {
       const parsed = folderRowSchema.safeParse(row);
       if (parsed.success) folders.push(parseFolder({ data: parsed.data }));
