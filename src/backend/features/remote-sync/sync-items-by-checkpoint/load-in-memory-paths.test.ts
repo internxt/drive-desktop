@@ -13,7 +13,8 @@ describe('load-in-memory-paths', () => {
   const statReaddirMock = partialSpyOn(statReaddir, 'statReaddir');
   const getFolderInfoMock = partialSpyOn(NodeWin, 'getFolderInfo');
   const getFileInfoMock = partialSpyOn(NodeWin, 'getFileInfo');
-  const recordFileIdMock = partialSpyOn(LocalSync.FileIds, 'recordFileId');
+  const addToFileIdsWalkMock = partialSpyOn(LocalSync.FileIds, 'addToFileIdsWalk');
+  const flushFileIdsWalkMock = partialSpyOn(LocalSync.FileIds, 'flushFileIdsWalk');
   const rootUuid = 'rootUuid' as FolderUuid;
 
   const props = mockProps<typeof loadInMemoryPaths>({
@@ -44,11 +45,12 @@ describe('load-in-memory-paths', () => {
     const { files, folders } = await loadInMemoryPaths(props);
     // Then
     expect(folders).toStrictEqual(new Map([['folderUuid', { path: '/folder1', parentUuid: rootUuid }]]));
-    calls(recordFileIdMock).toMatchObject([
+    calls(addToFileIdsWalkMock).toMatchObject([
       { entry: { type: 'file', uuid: 'fileUuid2' } },
       { value: 11, entry: { type: 'folder', uuid: 'folderUuid' } },
       { entry: { type: 'file', uuid: 'fileUuid3' } },
     ]);
+    call(flushFileIdsWalkMock).toStrictEqual({ walk: { rootUuid, rows: [] } });
 
     expect(files).toMatchObject(
       new Map([
@@ -91,7 +93,7 @@ describe('load-in-memory-paths', () => {
 
     // Then
     expect(statReaddirMock).toHaveBeenCalledTimes(3);
-    calls(recordFileIdMock).toMatchObject([
+    calls(addToFileIdsWalkMock).toMatchObject([
       { value: 21, entry: { type: 'folder', uuid: 'folderAUuid' } },
       { value: 23, entry: { type: 'folder', uuid: 'folderBUuid' } },
       { value: 24, entry: { type: 'file', uuid: 'fileBUuid' } },
