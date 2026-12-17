@@ -13,24 +13,37 @@ import { onUnlink } from './on-unlink';
 
 describe('on-unlink', () => {
   const getFolderInfoMock = partialSpyOn(NodeWin, 'getFolderInfo');
-  const getFileByNameMock = partialSpyOn(SqliteModule.FileModule, 'getByName');
-  const getFolderByNameMock = partialSpyOn(SqliteModule.FolderModule, 'getByName');
+  const getFileByUuidMock = partialSpyOn(SqliteModule.FileModule, 'getByUuid');
+  const getFolderByUuidMock = partialSpyOn(SqliteModule.FolderModule, 'getByUuid');
   const deleteFileByUuidMock = partialSpyOn(ipcMain, 'deleteFileByUuid');
   const deleteFolderByUuidMock = partialSpyOn(ipcMain, 'deleteFolderByUuid');
   const isBeingPreservedMock = partialSpyOn(SqliteModule.RecoverySyncModule, 'isBeingPreserved');
   const removeUploadIssuesMock = partialSpyOn(issues, 'removeUploadIssues');
+  const getLocalFileIdMock = partialSpyOn(SqliteModule.LocalFileIdModule, 'getLocalFileId');
+  const deleteLocalFileIdsMock = partialSpyOn(SqliteModule.LocalFileIdModule, 'deleteLocalFileIds');
+
+  const ctx = { workspaceId: '', rootUuid: 'rootUuid' as FolderUuid, logger: loggerMock };
+  const fileId = '123';
+
+  function storeRow(itemType: 'file' | 'folder') {
+    getLocalFileIdMock.mockImplementation((props) => ({
+      data: props.fileId === fileId ? { rootUuid: 'rootUuid', fileId, itemType, uuid: 'uuid' } : undefined,
+    }));
+  }
 
   let props: TestProps<typeof onUnlink>;
 
   beforeEach(() => {
     getFolderInfoMock.mockResolvedValue({ data: { uuid: 'parentUuid' as FolderUuid } });
-    getFolderByNameMock.mockResolvedValue({});
+    getFileByUuidMock.mockReturnValue({ data: { uuid: 'uuid' as FileUuid, name: 'file.txt', parentUuid: 'parentUuid', status: 'EXISTS' } });
     isBeingPreservedMock.mockReturnValue({ data: false });
+    storeRow('file');
 
     props = {
-      ctx: { rootUuid: 'rootUuid' as FolderUuid, logger: loggerMock },
+      ctx,
       path: abs('/parent/file.txt'),
       type: 'file',
+      internalId: 123,
     };
   });
 
@@ -43,39 +56,104 @@ describe('on-unlink', () => {
     call(removeUploadIssuesMock).toStrictEqual({ path: props.path });
   });
 
-  it('should skip if cannot retrieve parent uuid', async () => {
+  it('should skip if cannot retrieve parent uuid but forget the file id', async () => {
     // Given
     getFolderInfoMock.mockResolvedValue({ error: new Error() });
     // When
     await onUnlink(props as any);
     // Then
     calls(deleteFileByUuidMock).toHaveLength(0);
+    call(deleteLocalFileIdsMock).toStrictEqual({ rootUuid: 'rootUuid', fileIds: [fileId] });
   });
 
-  it('should skip if file does not exist', async () => {
+  it('should unlink the file mapped to the file id and forget the file id', async () => {
+    // When
+    await onUnlink(props as any);
+    // Then
+    call(getFolderInfoMock).toMatchObject({ path: '/parent' });
+    call(getFileByUuidMock).toStrictEqual({ uuid: 'uuid' });
+    call(isBeingPreservedMock).toStrictEqual({ rootUuid: 'rootUuid', itemType: 'file', uuid: 'uuid' });
+    call(deleteFileByUuidMock).toMatchObject({ path: '/parent/file.txt', uuid: 'uuid' });
+    call(getLocalFileIdMock).toStrictEqual({ rootUuid: 'rootUuid', fileId });
+    call(deleteLocalFileIdsMock).toStrictEqual({ rootUuid: 'rootUuid', fileIds: [fileId] });
+  });
+
+  it('should skip an unknown file id', async () => {
     // Given
-    getFileByNameMock.mockResolvedValue({});
+    props.internalId = 456;
+    // When
+    await onUnlink(props as any);
+    // Then
+    calls(getFileByUuidMock).toHaveLength(0);
+    calls(deleteFileByUuidMock).toHaveLength(0);
+    call(loggerMock.debug).toMatchObject({ msg: 'Unlink skipped, unknown file id', internalId: 456 });
+  });
+
+  it('should skip an invalid file id', async () => {
+    // Given
+    props.internalId = 0;
+    // When
+    await onUnlink(props as any);
+    // Then
+    calls(deleteFileByUuidMock).toHaveLength(0);
+    call(loggerMock.debug).toMatchObject({ msg: 'Unlink skipped, unknown file id' });
+  });
+
+  it('should skip when the file id belongs to an item of another type', async () => {
+    // Given
+    props.type = 'folder';
+    // When
+    await onUnlink(props as any);
+    // Then
+    calls(deleteFolderByUuidMock).toHaveLength(0);
+    calls(deleteFileByUuidMock).toHaveLength(0);
+    call(loggerMock.debug).toMatchObject({ msg: 'Unlink skipped, unknown file id' });
+  });
+
+  it('should skip a file that is already trashed, so the item that replaced it from the web stays', async () => {
+    // Given
+    getFileByUuidMock.mockReturnValue({
+      data: { uuid: 'uuid' as FileUuid, name: 'file.txt', parentUuid: 'parentUuid', status: 'TRASHED' },
+    });
     // When
     await onUnlink(props as any);
     // Then
     calls(deleteFileByUuidMock).toHaveLength(0);
   });
 
-  it('should unlink file', async () => {
+  it('should skip a file that is not in sqlite', async () => {
     // Given
-    getFileByNameMock.mockResolvedValue({ data: { uuid: 'uuid' as FileUuid } });
+    getFileByUuidMock.mockReturnValue({ error: new SqliteError('NOT_FOUND') });
     // When
     await onUnlink(props as any);
     // Then
-    call(getFileByNameMock).toStrictEqual({ nameWithExtension: 'file.txt', parentUuid: 'parentUuid' });
-    call(getFolderInfoMock).toMatchObject({ path: '/parent' });
-    call(deleteFileByUuidMock).toMatchObject({ path: '/parent/file.txt', uuid: 'uuid' });
-    call(isBeingPreservedMock).toStrictEqual({ rootUuid: 'rootUuid', itemType: 'file', uuid: 'uuid' });
+    calls(deleteFileByUuidMock).toHaveLength(0);
+  });
+
+  it('should skip when the file id points to an item with another name', async () => {
+    // Given
+    getFileByUuidMock.mockReturnValue({
+      data: { uuid: 'uuid' as FileUuid, name: 'other.txt', parentUuid: 'parentUuid', status: 'EXISTS' },
+    });
+    // When
+    await onUnlink(props as any);
+    // Then
+    calls(deleteFileByUuidMock).toHaveLength(0);
+    call(loggerMock.warn).toMatchObject({ msg: 'Unlink skipped, file id points to another item', uuid: 'uuid' });
+  });
+
+  it('should skip when the file id points to an item in another folder', async () => {
+    // Given
+    getFileByUuidMock.mockReturnValue({ data: { uuid: 'uuid' as FileUuid, name: 'file.txt', parentUuid: 'otherUuid', status: 'EXISTS' } });
+    // When
+    await onUnlink(props as any);
+    // Then
+    calls(deleteFileByUuidMock).toHaveLength(0);
+    call(loggerMock.warn).toMatchObject({ msg: 'Unlink skipped, file id points to another item' });
   });
 
   it('should skip a file that recovery sync is preserving', async () => {
     // Given
-    getFileByNameMock.mockResolvedValue({ data: { uuid: 'uuid' as FileUuid } });
     isBeingPreservedMock.mockReturnValue({ data: true });
     // When
     await onUnlink(props as any);
@@ -86,7 +164,6 @@ describe('on-unlink', () => {
 
   it('should skip the file when it cannot check whether recovery sync is preserving it', async () => {
     // Given
-    getFileByNameMock.mockResolvedValue({ data: { uuid: 'uuid' as FileUuid } });
     isBeingPreservedMock.mockReturnValue({ error: new SqliteError('UNKNOWN') });
     // When
     await onUnlink(props as any);
@@ -96,24 +173,25 @@ describe('on-unlink', () => {
 
   describe('what happens for folder', () => {
     beforeEach(() => {
+      storeRow('folder');
+      getFolderByUuidMock.mockReturnValue({
+        data: { uuid: 'uuid' as FolderUuid, name: 'folder', parentUuid: 'parentUuid', status: 'EXISTS' },
+      });
       props.path = abs('/parent/folder');
       props.type = 'folder';
     });
 
-    it('should unlink folder', async () => {
-      // Given
-      getFolderByNameMock.mockResolvedValue({ data: { uuid: 'uuid' as FolderUuid } });
+    it('should unlink the folder mapped to the file id', async () => {
       // When
       await onUnlink(props as any);
       // Then
-      call(getFolderByNameMock).toStrictEqual({ plainName: 'folder', parentUuid: 'parentUuid' });
+      call(getFolderByUuidMock).toStrictEqual({ uuid: 'uuid' });
       call(getFolderInfoMock).toMatchObject({ path: '/parent' });
       call(deleteFolderByUuidMock).toMatchObject({ path: '/parent/folder', uuid: 'uuid' });
     });
 
     it('should skip a folder that recovery sync is preserving', async () => {
       // Given
-      getFolderByNameMock.mockResolvedValue({ data: { uuid: 'uuid' as FolderUuid } });
       isBeingPreservedMock.mockReturnValue({ data: true });
       // When
       await onUnlink(props as any);
@@ -127,7 +205,6 @@ describe('on-unlink', () => {
     const folderUuid = 'unreconciledUuid' as FolderUuid;
 
     beforeEach(() => {
-      getFileByNameMock.mockResolvedValue({ data: { uuid: 'uuid' as FileUuid } });
       addUnreconciledFolder({ uuid: folderUuid, path: abs('/parent') });
     });
 
