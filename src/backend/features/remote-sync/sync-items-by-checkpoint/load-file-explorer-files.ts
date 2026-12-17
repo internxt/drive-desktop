@@ -1,5 +1,7 @@
 import { FolderUuid } from '@/apps/main/database/entities/DriveFolder';
 import { isTemporaryFile } from '@/apps/utils/isTemporalFile';
+import { LocalSync } from '@/backend/features';
+import { FileIdsWalk } from '@/backend/features/local-sync/file-ids';
 import { getWorkerCount } from '@/core/utils/concurrency';
 import { StatItem } from '@/infra/file-system/services/stat-readdir';
 import { NodeWin } from '@/infra/node-win/node-win.module';
@@ -10,11 +12,13 @@ export async function loadFileExplorerFiles({
   files,
   items,
   parentUuid,
+  walk,
 }: {
   concurrency: number;
   files: FileExplorerFiles;
   items: StatItem[];
   parentUuid: FolderUuid;
+  walk: FileIdsWalk;
 }): Promise<void> {
   let nextItemIndex = 0;
   const workerCount = getWorkerCount({ concurrency, itemCount: items.length });
@@ -36,6 +40,8 @@ export async function loadFileExplorerFiles({
           onDiskSize: placeholder.onDiskSize,
           pinState: placeholder.pinState,
         });
+
+        LocalSync.FileIds.addToFileIdsWalk({ walk, value: stats.ino, entry: { type: 'file', uuid: placeholder.uuid } });
       }
     }
   }

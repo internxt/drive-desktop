@@ -1,6 +1,7 @@
 import { AbsolutePath } from '@internxt/drive-desktop-core/build/backend';
 import { FolderUuid } from '@/apps/main/database/entities/DriveFolder';
 import { SyncContext } from '@/apps/sync-engine/config';
+import { LocalSync } from '@/backend/features';
 import { Sync } from '@/backend/features/sync';
 import { Addon } from '@/node-win/addon-wrapper';
 import { createPendingItems } from './create-pending-items';
@@ -19,6 +20,7 @@ export async function createFolder({ ctx, path, parentUuid, createPendingChildre
     if (!folder) return;
 
     await Addon.convertToPlaceholder({ path, placeholderId: `FOLDER:${folder.uuid}`, markInSync: true });
+    await LocalSync.FileIds.recordFileIdFromPath({ ctx, path, entry: { type: 'folder', uuid: folder.uuid } });
 
     if (createPendingChildren) {
       await createPendingItems({

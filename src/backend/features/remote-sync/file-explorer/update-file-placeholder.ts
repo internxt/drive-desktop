@@ -1,5 +1,6 @@
 import { ExtendedDriveFile } from '@/apps/main/database/entities/DriveFile';
 import { SyncContext } from '@/apps/sync-engine/config';
+import { LocalSync } from '@/backend/features';
 import { validateWindowsName } from '@/context/virtual-drive/items/validate-windows-name';
 import { Addon } from '@/node-win/addon-wrapper';
 import { PinState } from '@/node-win/types/placeholder.type';
@@ -40,6 +41,7 @@ export async function updateFilePlaceholder({ ctx, remote, files, isFirstExecuti
         lastWriteTime: new Date(remote.modificationTime).getTime(),
       });
 
+      await LocalSync.FileIds.recordFileIdFromPath({ ctx, path, entry: { type: 'file', uuid: remote.uuid } });
       return;
     }
 

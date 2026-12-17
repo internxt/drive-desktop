@@ -1,5 +1,6 @@
 import { ExtendedDriveFolder } from '@/apps/main/database/entities/DriveFolder';
 import { SyncContext } from '@/apps/sync-engine/config';
+import { LocalSync } from '@/backend/features';
 import { validateWindowsName } from '@/context/virtual-drive/items/validate-windows-name';
 import { Addon } from '@/node-win/addon-wrapper';
 import { FileExplorerFolders, FileExplorerItem } from '../sync-items-by-checkpoint/load-in-memory-paths';
@@ -55,6 +56,7 @@ async function update({ ctx, remote, local }: Omit<Props, 'folders'> & { local: 
         lastWriteTime: new Date(remote.modificationTime).getTime(),
       });
 
+      await LocalSync.FileIds.recordFileIdFromPath({ ctx, path, entry: { type: 'folder', uuid: remote.uuid } });
       return true;
     }
 

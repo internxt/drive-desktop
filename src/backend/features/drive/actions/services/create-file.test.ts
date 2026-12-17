@@ -1,5 +1,6 @@
 import * as issues from '@/apps/main/background-processes/issues';
 import { FileUuid } from '@/apps/main/database/entities/DriveFile';
+import { LocalSync } from '@/backend/features';
 import { Sync } from '@/backend/features/sync';
 import { WaitUntilReadyError } from '@/backend/features/sync/actions/services/wait-until-ready';
 import { abs } from '@/context/local/localFile/infrastructure/AbsolutePath';
@@ -27,6 +28,7 @@ describe('create-file', () => {
   const statMock = partialSpyOn(fileSystem, 'stat');
   const updateSyncStatusMock = partialSpyOn(Addon, 'updateSyncStatus');
   const replaceFileMock = partialSpyOn(replaceFile, 'replaceFile');
+  const recordFileIdFromPathMock = partialSpyOn(LocalSync.FileIds, 'recordFileIdFromPath');
 
   const path = abs('/file.txt');
   const props = mockProps<typeof createFile>({ ctx: { logger: loggerMock }, path });
@@ -60,6 +62,7 @@ describe('create-file', () => {
     // Then
     call(convertToPlaceholderMock).toMatchObject({ path, placeholderId: 'FILE:uuid' });
     call(removeUploadIssuesMock).toStrictEqual({ path });
+    call(recordFileIdFromPathMock).toMatchObject({ path, entry: { type: 'file', uuid: 'uuid' } });
   });
 
   it('should remove the upload issues even if the conversion to placeholder fails', async () => {
