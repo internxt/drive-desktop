@@ -27,10 +27,9 @@ async function readAndRecord({ ctx, path, entry }: Props): Promise<Result<FileId
   if (placeholder.error) return Result.err(placeholder.error);
 
   /**
-   * v2.7.5 Victor Fernandez
-   * Creating a placeholder on a path that is still taken by another one does nothing and does not
-   * fail, so the item on disk may not be the one we tried to create. Recording its file id under
-   * our uuid would make the later deletion of the other item trash ours.
+   * v2.7.4 Victor Fernandez
+   * If the path is still taken by another placeholder, ours is not created and the one on disk is the other one.
+   * Its file id must not be recorded under our uuid.
    */
   if (placeholder.data.uuid !== entry.uuid) {
     return Result.err(new Error(`Path belongs to another item: ${placeholder.data.uuid}`));

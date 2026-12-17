@@ -34,7 +34,6 @@ export function logout({ ctx }: Props) {
     showFrontend();
 
     LocalSync.SyncState.onLogout();
-    LocalSync.FileIds.clearFileIds({});
     clearStore();
     clearAntivirus();
     clearIssues();
