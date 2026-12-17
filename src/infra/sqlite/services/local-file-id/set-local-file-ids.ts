@@ -8,19 +8,14 @@ type Props = {
   rows: LocalFileId[];
 };
 
-/**
- * v2.7.5 Victor Fernandez
- * The placeholder walk stores every file id on each pass, and most of them have not changed.
- * The update only writes when the item behind the file id changed, so an unchanged walk writes nothing.
- * All rows go in one transaction, because one commit per row makes a large walk take minutes.
- */
 export function setLocalFileIds({ rows }: Props): Result<void, SqliteError> {
   try {
-    const statement = db.prepare(
-      `INSERT INTO local_file_id (rootUuid, fileId, itemType, uuid) VALUES (:rootUuid, :fileId, :itemType, :uuid)
-       ON CONFLICT (rootUuid, fileId) DO UPDATE SET itemType = excluded.itemType, uuid = excluded.uuid
-       WHERE itemType <> excluded.itemType OR uuid <> excluded.uuid`,
-    );
+    const upsertQuery = `
+      INSERT INTO local_file_id (rootUuid, fileId, itemType, uuid)
+      VALUES (:rootUuid, :fileId, :itemType, :uuid)
+      ON CONFLICT (rootUuid, fileId) DO UPDATE SET itemType = excluded.itemType, uuid = excluded.uuid
+      WHERE itemType <> excluded.itemType OR uuid <> excluded.uuid`;
+    const statement = db.prepare(upsertQuery);
 
     db.exec('BEGIN');
     for (const row of rows) statement.run(row);

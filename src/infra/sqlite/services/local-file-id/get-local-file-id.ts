@@ -9,7 +9,11 @@ type Props = Pick<LocalFileId, 'rootUuid' | 'fileId'>;
 
 export function getLocalFileId({ rootUuid, fileId }: Props): Result<LocalFileId | undefined, SqliteError> {
   try {
-    const row = db.prepare('SELECT * FROM local_file_id WHERE rootUuid = :rootUuid AND fileId = :fileId').get({ rootUuid, fileId });
+    const selectQuery = `
+      SELECT * FROM local_file_id
+      WHERE rootUuid = :rootUuid
+        AND fileId = :fileId`;
+    const row = db.prepare(selectQuery).get({ rootUuid, fileId });
     if (row === undefined) return Result.ok(undefined);
 
     const mapped = mapLocalFileId({ row });

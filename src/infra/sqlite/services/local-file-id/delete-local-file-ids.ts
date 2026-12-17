@@ -10,7 +10,11 @@ type Props = {
 
 export function deleteLocalFileIds({ rootUuid, fileIds }: Props): Result<void, SqliteError> {
   try {
-    const statement = db.prepare('DELETE FROM local_file_id WHERE rootUuid = :rootUuid AND fileId = :fileId');
+    const deleteQuery = `
+      DELETE FROM local_file_id
+      WHERE rootUuid = :rootUuid
+        AND fileId = :fileId`;
+    const statement = db.prepare(deleteQuery);
 
     db.exec('BEGIN');
     for (const fileId of fileIds) statement.run({ rootUuid, fileId });
