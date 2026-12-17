@@ -61,7 +61,7 @@ The deleted item is identified by its Windows file number (the NTFS FileId), not
 - Replacing from the web no longer sends the new item to the trash. Also, renaming something and deleting it right away now reaches the trash; before, the lookup by the new name did not find it.
 - **A delete with an unknown number is lost:** the item comes back on the next refresh. Losing a delete is preferred to sending the wrong item to the trash. It happens, for example, with a file whose upload failed, which is correct because there is nothing in the cloud.
 - **The relation is kept between sessions.** When an interrupted recovery sync is resumed, the table already has the numbers of the previous session, even though in that case the app skips the initial walk.
-- **Loose rows are left** for what is deleted while the app is closed. They take little space and do no harm.
+- **Loose rows are left** for what is deleted while the app is closed, and for the items inside a deleted folder, because only the folder is sent to the trash. They take little space and do no harm.
 - **After a replace, the path can stay empty on disk** until the next refresh, at most 10 minutes. It happens when B is created while A is still in place. It already happened before; this decision does not change it.
 - **The addon returns the number as a BigInt,** both in the placeholder state and in the watcher events.
 - **There is a new migration** that creates the table.
