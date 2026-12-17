@@ -94,9 +94,9 @@ describe('load-in-memory-paths', () => {
     // Then
     expect(statReaddirMock).toHaveBeenCalledTimes(3);
     calls(addToFileIdsWalkMock).toMatchObject([
-      { value: 21, entry: { type: 'folder', uuid: 'folderAUuid' } },
-      { value: 23, entry: { type: 'folder', uuid: 'folderBUuid' } },
-      { value: 24, entry: { type: 'file', uuid: 'fileBUuid' } },
+      { value: 21n, entry: { type: 'folder', uuid: 'folderAUuid' } },
+      { value: 23n, entry: { type: 'folder', uuid: 'folderBUuid' } },
+      { value: 24n, entry: { type: 'file', uuid: 'fileBUuid' } },
     ]);
     expect(statReaddirMock).not.toHaveBeenCalledWith(expect.objectContaining({ folder: abs('/folderSkipped') }));
     expect(folders).toStrictEqual(

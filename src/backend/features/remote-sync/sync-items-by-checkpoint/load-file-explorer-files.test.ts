@@ -75,8 +75,8 @@ describe('load-file-explorer-files', () => {
     );
 
     calls(addToFileIdsWalkMock).toStrictEqual([
-      { walk, value: 1, entry: { type: 'file', uuid: 'fileUuid1' } },
-      { walk, value: 3, entry: { type: 'file', uuid: 'fileUuid3' } },
+      { walk, value: 1n, entry: { type: 'file', uuid: 'fileUuid1' } },
+      { walk, value: (266n << 48n) | 5n, entry: { type: 'file', uuid: 'fileUuid3' } },
     ]);
   });
 

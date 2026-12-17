@@ -60,7 +60,7 @@ export async function onUnlink({ ctx, path, type, internalId }: Props) {
   }
 }
 
-function takeFileIdEntry({ ctx, internalId }: { ctx: SyncContext; internalId: number }): FileIdEntry | undefined {
+function takeFileIdEntry({ ctx, internalId }: { ctx: SyncContext; internalId: bigint }): FileIdEntry | undefined {
   const fileId = LocalSync.FileIds.parseFileId({ value: internalId });
   if (Result.isError(fileId)) return;
 

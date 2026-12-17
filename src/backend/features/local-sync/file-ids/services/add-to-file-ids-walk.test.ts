@@ -16,7 +16,7 @@ describe('add-to-file-ids-walk', () => {
 
   it('should keep the row of a valid file id until the batch is full', () => {
     // When
-    addToFileIdsWalk({ walk, value: 123, entry });
+    addToFileIdsWalk({ walk, value: 123n, entry });
     // Then
     expect(walk.rows).toStrictEqual([{ rootUuid: 'rootUuid', fileId: '123', itemType: 'file', uuid: 'fileUuid' }]);
     calls(flushFileIdsWalkMock).toHaveLength(0);
@@ -24,16 +24,16 @@ describe('add-to-file-ids-walk', () => {
 
   it('should ignore a value that is not a valid file id', () => {
     // When
-    addToFileIdsWalk({ walk, value: 0, entry });
+    addToFileIdsWalk({ walk, value: 0n, entry });
     // Then
     expect(walk.rows).toStrictEqual([]);
   });
 
   it('should write the batch when it is full', () => {
     // Given
-    for (let i = 1; i < FILE_IDS_BATCH_SIZE; i++) addToFileIdsWalk({ walk, value: i, entry });
+    for (let i = 1; i < FILE_IDS_BATCH_SIZE; i++) addToFileIdsWalk({ walk, value: BigInt(i), entry });
     // When
-    addToFileIdsWalk({ walk, value: FILE_IDS_BATCH_SIZE, entry });
+    addToFileIdsWalk({ walk, value: BigInt(FILE_IDS_BATCH_SIZE), entry });
     // Then
     call(flushFileIdsWalkMock).toStrictEqual({ walk });
   });

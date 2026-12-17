@@ -60,7 +60,7 @@ async function loadFolder({
 
   item.uuid = placeholder.uuid;
   folders.set(placeholder.uuid, { path: item.path, parentUuid: item.parentUuid });
-  LocalSync.FileIds.addToFileIdsWalk({ walk, value: item.ino, entry: { type: 'folder', uuid: placeholder.uuid } });
+  LocalSync.FileIds.addToFileIdsWalk({ walk, value: placeholder.fileId, entry: { type: 'folder', uuid: placeholder.uuid } });
   return true;
 }
 

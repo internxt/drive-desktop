@@ -35,7 +35,7 @@ describe('record-file-id', () => {
     const error = new SqliteError('UNKNOWN');
     setLocalFileIdsMock.mockReturnValue({ error });
     // When
-    const result = recordFileId({ ctx, value: 123, entry });
+    const result = recordFileId({ ctx, value: 123n, entry });
     // Then
     expect(result).toStrictEqual({ error });
   });

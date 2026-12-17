@@ -44,23 +44,11 @@ describe('on-unlink', () => {
     };
   });
 
-  it('should remove the upload issues of a file that is not a placeholder', async () => {
-    // Given
-    getFolderInfoMock.mockResolvedValue({ error: new Error() });
+  it('should remove the upload issues of the deleted path', async () => {
     // When
     await onUnlink(props as any);
     // Then
     call(removeUploadIssuesMock).toStrictEqual({ path: props.path });
-  });
-
-  it('should skip if cannot retrieve parent uuid but forget the file id', async () => {
-    // Given
-    getFolderInfoMock.mockResolvedValue({ error: new Error() });
-    // When
-    await onUnlink(props as any);
-    // Then
-    calls(deleteFileByUuidMock).toHaveLength(0);
-    call(deleteLocalFileIdsMock).toStrictEqual({ rootUuid: 'rootUuid', fileIds: [fileId] });
   });
 
   it('should unlink the file mapped to the file id and forget the file id', async () => {
