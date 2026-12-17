@@ -27,8 +27,8 @@ describe('load-in-memory-paths', () => {
       .mockResolvedValueOnce({
         files: [{ path: abs('/file1') }, { path: abs('/file2'), stats: {} }],
         folders: [
-          { path: abs('/folder1'), stats: { ino: 11 } },
-          { path: abs('/folder2'), stats: { ino: 12 } },
+          { path: abs('/folder1'), stats: {} },
+          { path: abs('/folder2'), stats: {} },
         ],
       })
       .mockResolvedValueOnce({
@@ -36,7 +36,7 @@ describe('load-in-memory-paths', () => {
         folders: [],
       });
 
-    getFolderInfoMock.mockResolvedValueOnce({ data: { uuid: 'folderUuid' as FolderUuid } }).mockResolvedValueOnce({});
+    getFolderInfoMock.mockResolvedValueOnce({ data: { uuid: 'folderUuid' as FolderUuid, fileId: 11n } }).mockResolvedValueOnce({});
     getFileInfoMock
       .mockResolvedValueOnce({})
       .mockResolvedValueOnce({ data: { uuid: 'fileUuid2' as FileUuid } })
@@ -47,7 +47,7 @@ describe('load-in-memory-paths', () => {
     expect(folders).toStrictEqual(new Map([['folderUuid', { path: '/folder1', parentUuid: rootUuid }]]));
     calls(addToFileIdsWalkMock).toMatchObject([
       { entry: { type: 'file', uuid: 'fileUuid2' } },
-      { value: 11, entry: { type: 'folder', uuid: 'folderUuid' } },
+      { value: 11n, entry: { type: 'folder', uuid: 'folderUuid' } },
       { entry: { type: 'file', uuid: 'fileUuid3' } },
     ]);
     call(flushFileIdsWalkMock).toStrictEqual({ walk: { rootUuid, rows: [] } });
@@ -66,26 +66,26 @@ describe('load-in-memory-paths', () => {
       .mockResolvedValueOnce({
         files: [],
         folders: [
-          { path: abs('/folderA'), stats: { ino: 21 } },
-          { path: abs('/folderSkipped'), stats: { ino: 22 } },
+          { path: abs('/folderA'), stats: {} },
+          { path: abs('/folderSkipped'), stats: {} },
         ],
       })
       .mockResolvedValueOnce({
         files: [],
-        folders: [{ path: abs('/folderA/folderB'), stats: { ino: 23 } }],
+        folders: [{ path: abs('/folderA/folderB'), stats: {} }],
       })
       .mockResolvedValueOnce({
-        files: [{ path: abs('/folderA/folderB/fileB'), stats: { mtimeMs: 1, size: 2, ino: 24 } }],
+        files: [{ path: abs('/folderA/folderB/fileB'), stats: { mtimeMs: 1, size: 2 } }],
         folders: [],
       });
 
     getFolderInfoMock
-      .mockResolvedValueOnce({ data: { uuid: 'folderAUuid' as FolderUuid } })
-      .mockResolvedValueOnce({ data: { uuid: 'folderBUuid' as FolderUuid } })
+      .mockResolvedValueOnce({ data: { uuid: 'folderAUuid' as FolderUuid, fileId: 21n } })
+      .mockResolvedValueOnce({ data: { uuid: 'folderBUuid' as FolderUuid, fileId: 23n } })
       .mockResolvedValueOnce({});
 
     getFileInfoMock.mockResolvedValueOnce({
-      data: { uuid: 'fileBUuid' as FileUuid, onDiskSize: 3, pinState: 4 },
+      data: { uuid: 'fileBUuid' as FileUuid, onDiskSize: 3, pinState: 4, fileId: 24n },
     });
 
     // When
@@ -94,9 +94,9 @@ describe('load-in-memory-paths', () => {
     // Then
     expect(statReaddirMock).toHaveBeenCalledTimes(3);
     calls(addToFileIdsWalkMock).toMatchObject([
-      { value: 21, entry: { type: 'folder', uuid: 'folderAUuid' } },
-      { value: 23, entry: { type: 'folder', uuid: 'folderBUuid' } },
-      { value: 24, entry: { type: 'file', uuid: 'fileBUuid' } },
+      { value: 21n, entry: { type: 'folder', uuid: 'folderAUuid' } },
+      { value: 23n, entry: { type: 'folder', uuid: 'folderBUuid' } },
+      { value: 24n, entry: { type: 'file', uuid: 'fileBUuid' } },
     ]);
     expect(statReaddirMock).not.toHaveBeenCalledWith(expect.objectContaining({ folder: abs('/folderSkipped') }));
     expect(folders).toStrictEqual(

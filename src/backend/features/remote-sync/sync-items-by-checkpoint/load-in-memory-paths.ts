@@ -23,7 +23,7 @@ export type FileExplorerFiles = Map<FileUuid, FileExplorerFile>;
 export type FileExplorerFolders = Map<FolderUuid, FileExplorerItem>;
 type StackItem =
   | { path: AbsolutePath; uuid: FolderUuid; requiresPlaceholderLoad: false }
-  | { path: AbsolutePath; parentUuid: FolderUuid; ino: number; uuid?: FolderUuid; requiresPlaceholderLoad: true };
+  | { path: AbsolutePath; parentUuid: FolderUuid; uuid?: FolderUuid; requiresPlaceholderLoad: true };
 
 export async function loadInMemoryPaths({ ctx }: { ctx: SyncContext }) {
   const files: FileExplorerFiles = new Map();
@@ -60,7 +60,7 @@ async function loadFolder({
 
   item.uuid = placeholder.uuid;
   folders.set(placeholder.uuid, { path: item.path, parentUuid: item.parentUuid });
-  LocalSync.FileIds.addToFileIdsWalk({ walk, value: item.ino, entry: { type: 'folder', uuid: placeholder.uuid } });
+  LocalSync.FileIds.addToFileIdsWalk({ walk, value: placeholder.fileId, entry: { type: 'folder', uuid: placeholder.uuid } });
   return true;
 }
 
@@ -93,5 +93,5 @@ async function processChildren({
     parentUuid,
     walk,
   });
-  return items.folders.map<StackItem>(({ path, stats }) => ({ path, parentUuid, ino: stats.ino, requiresPlaceholderLoad: true }));
+  return items.folders.map<StackItem>(({ path }) => ({ path, parentUuid, requiresPlaceholderLoad: true }));
 }

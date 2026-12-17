@@ -8,7 +8,7 @@ const event = (internalId: number, size = 1): Watcher.SuccessEvent => ({
   type: 'file',
   path: `C:\\Sync\\${internalId}` as AbsolutePath,
   size,
-  internalId,
+  internalId: BigInt(internalId),
   ctimeMs: 0,
   mtimeMs: 0,
   observedAtMs: 0,
@@ -32,7 +32,7 @@ describe('watcher event scheduler', () => {
     await vi.runAllTimersAsync();
     expect(dispatch).toHaveBeenCalledOnce();
     expect(dispatch).toHaveBeenCalledWith(
-      expect.objectContaining({ observedAtMs: 0, event: expect.objectContaining({ internalId: 1, size: 2 }) }),
+      expect.objectContaining({ observedAtMs: 0, event: expect.objectContaining({ internalId: 1n, size: 2 }) }),
     );
   });
 
@@ -105,7 +105,7 @@ describe('watcher event scheduler', () => {
     await vi.runAllTimersAsync();
 
     expect(dispatch).toHaveBeenCalledTimes(2);
-    expect(dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ event: expect.objectContaining({ internalId: 1, size: 2 }) }));
+    expect(dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ event: expect.objectContaining({ internalId: 1n, size: 2 }) }));
   });
 
   it('promotes a due replacement after stale queued work frees capacity', async () => {
@@ -136,7 +136,7 @@ describe('watcher event scheduler', () => {
 
     // Then: the stale queued version re-arms the scheduler and the replacement runs.
     expect(dispatch).toHaveBeenCalledTimes(2);
-    expect(dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ event: expect.objectContaining({ internalId: 2, size: 2 }) }));
+    expect(dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ event: expect.objectContaining({ internalId: 2n, size: 2 }) }));
   });
 
   it('does not start pending work after disposal', async () => {

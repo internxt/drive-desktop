@@ -23,7 +23,7 @@ describe('watcher-on-unlink', () => {
     // Given
     const file = join(rootPath, 'file');
     await writeFile(file, 'content');
-    const { ino } = await stat(file);
+    const { ino } = await stat(file, { bigint: true });
     await setupWatcher(rootPath);
     // When
     await rm(file, { force: true });
@@ -37,7 +37,7 @@ describe('watcher-on-unlink', () => {
     // Given
     const folder = join(rootPath, 'folder');
     await mkdir(folder);
-    const { ino } = await stat(folder);
+    const { ino } = await stat(folder, { bigint: true });
     await setupWatcher(rootPath);
     // When
     await rm(folder, { recursive: true, force: true });

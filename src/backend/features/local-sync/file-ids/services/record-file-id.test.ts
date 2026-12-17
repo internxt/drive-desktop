@@ -16,7 +16,7 @@ describe('record-file-id', () => {
 
   it('should store the entry under the parsed file id in its sync root', () => {
     // When
-    const result = recordFileId({ ctx, value: 123, entry });
+    const result = recordFileId({ ctx, value: 123n, entry });
     // Then
     expect(result).toStrictEqual({ data: '123' });
     call(setLocalFileIdsMock).toStrictEqual({ rows: [{ rootUuid: 'rootUuid', fileId: '123', itemType: 'file', uuid: 'fileUuid' }] });
@@ -24,7 +24,7 @@ describe('record-file-id', () => {
 
   it('should not store anything when the value is not a valid file id', () => {
     // When
-    const result = recordFileId({ ctx, value: 0, entry });
+    const result = recordFileId({ ctx, value: 0n, entry });
     // Then
     expect(result.error).toBeInstanceOf(Error);
     calls(setLocalFileIdsMock).toHaveLength(0);
@@ -35,7 +35,7 @@ describe('record-file-id', () => {
     const error = new SqliteError('UNKNOWN');
     setLocalFileIdsMock.mockReturnValue({ error });
     // When
-    const result = recordFileId({ ctx, value: 123, entry });
+    const result = recordFileId({ ctx, value: 123n, entry });
     // Then
     expect(result).toStrictEqual({ error });
   });

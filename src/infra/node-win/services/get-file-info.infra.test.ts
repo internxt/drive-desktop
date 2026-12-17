@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { writeFile } from 'node:fs/promises';
+import { stat, writeFile } from 'node:fs/promises';
 import { TEST_FILES } from 'tests/vitest/mocks.helper.test';
 import { join } from '@/context/local/localFile/infrastructure/AbsolutePath';
 import { FilePlaceholderId } from '@/context/virtual-drive/files/domain/PlaceholderId';
@@ -37,6 +37,7 @@ describe('get-file-info', () => {
     props.path = path;
 
     await Addon.createFilePlaceholder({ path, placeholderId, size: 10, creationTime: Date.now(), lastWriteTime: Date.now() });
+    const { ino } = await stat(path, { bigint: true });
     // When
     const { data, error } = await getFileInfo(props);
     // Then
@@ -45,6 +46,7 @@ describe('get-file-info', () => {
       pinState: PinState.Unspecified,
       inSyncState: InSyncState.Sync,
       onDiskSize: 0,
+      fileId: ino,
       placeholderId,
       uuid,
     });
@@ -66,6 +68,7 @@ describe('get-file-info', () => {
       pinState: PinState.Unspecified,
       inSyncState: InSyncState.Sync,
       onDiskSize: 0,
+      fileId: expect.any(BigInt),
       placeholderId,
       uuid,
     });

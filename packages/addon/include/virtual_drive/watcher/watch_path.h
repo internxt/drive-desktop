@@ -21,7 +21,7 @@ inline napi_value watcherEventToJs(napi_env env, const WatcherEvent& event)
     napiSetString(env, obj, "action", event.action);
     napiSetString(env, obj, "type", event.type);
     napiSetWstring(env, obj, "path", event.path);
-    napiSetInt64(env, obj, "internalId", static_cast<LONGLONG>(event.internalId));
+    napiSetBigUint64(env, obj, "internalId", event.internalId);
     napiSetInt64(env, obj, "size", static_cast<LONGLONG>(event.size));
     napiSetDouble(env, obj, "ctimeMs", event.ctimeMs);
     napiSetDouble(env, obj, "mtimeMs", event.mtimeMs);

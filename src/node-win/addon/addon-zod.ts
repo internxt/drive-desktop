@@ -9,6 +9,7 @@ export const addonZod = {
     pinState: z.enum(PinState),
     inSyncState: z.enum(InSyncState),
     onDiskSize: z.number(),
+    fileId: z.bigint(),
   }),
   getFirstNonPlaceholder: z.string().optional(),
   getSyncRootFromPath: z.object({ id: z.string() }),

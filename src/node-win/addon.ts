@@ -19,7 +19,7 @@ export namespace Watcher {
     type: 'file' | 'folder';
     path: AbsolutePath;
     size: number;
-    internalId: number;
+    internalId: bigint;
     ctimeMs: number;
     mtimeMs: number;
     observedAtMs: number;

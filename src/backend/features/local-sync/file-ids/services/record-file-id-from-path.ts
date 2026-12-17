@@ -1,7 +1,6 @@
 import { AbsolutePath } from '@internxt/drive-desktop-core/build/backend';
 import { Result } from '@internxt/drive-desktop-core/build/common/result';
 import { SyncContext } from '@/apps/sync-engine/config';
-import { fileSystem } from '@/infra/file-system/file-system.module';
 import { NodeWin } from '@/infra/node-win/node-win.module';
 import { FileId, FileIdEntry } from '../file-ids.types';
 import { recordFileId } from './record-file-id';
@@ -35,8 +34,5 @@ async function readAndRecord({ ctx, path, entry }: Props): Promise<Result<FileId
     return Result.err(new Error(`Path belongs to another item: ${placeholder.data.uuid}`));
   }
 
-  const stats = await fileSystem.stat({ absolutePath: path });
-  if (stats.error) return Result.err(stats.error);
-
-  return recordFileId({ ctx, value: stats.data.ino, entry });
+  return recordFileId({ ctx, value: placeholder.data.fileId, entry });
 }

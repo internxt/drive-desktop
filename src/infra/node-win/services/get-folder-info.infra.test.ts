@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, stat } from 'node:fs/promises';
 import { TEST_FILES } from 'tests/vitest/mocks.helper.test';
 import { FolderUuid } from '@/apps/main/database/entities/DriveFolder';
 import { join } from '@/context/local/localFile/infrastructure/AbsolutePath';
@@ -44,6 +44,7 @@ describe('get-folder-info', () => {
       placeholderId: `FOLDER:${rootUuid}`,
       uuid: rootUuid,
       onDiskSize: 0,
+      fileId: undefined,
     });
   });
 
@@ -55,10 +56,18 @@ describe('get-folder-info', () => {
     props.path = path;
 
     await Addon.createFolderPlaceholder({ path, placeholderId, creationTime: Date.now(), lastWriteTime: Date.now() });
+    const { ino } = await stat(path, { bigint: true });
     // When
     const { data, error } = await getFolderInfo(props);
     // Then
-    expect(data).toStrictEqual({ pinState: PinState.Unspecified, inSyncState: InSyncState.Sync, placeholderId, uuid, onDiskSize: 0 });
+    expect(data).toStrictEqual({
+      pinState: PinState.Unspecified,
+      inSyncState: InSyncState.Sync,
+      placeholderId,
+      uuid,
+      onDiskSize: 0,
+      fileId: ino,
+    });
     expect(error).toBeUndefined();
   });
 

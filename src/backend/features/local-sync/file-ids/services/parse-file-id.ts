@@ -12,10 +12,7 @@ function isFileId(value: string): value is FileId {
 }
 
 export function parseFileId({ value }: Props): Result<FileId, Error> {
-  const isInteger = typeof value === 'bigint' || (typeof value === 'number' && Number.isInteger(value));
-  const candidate = isInteger ? String(value) : '';
+  const candidate = typeof value === 'bigint' ? value.toString() : '';
 
-  return isFileId(candidate) 
-    ? Result.ok(candidate) 
-    : Result.err(new Error('Invalid file id'));
+  return isFileId(candidate) ? Result.ok(candidate) : Result.err(new Error('Invalid file id'));
 }

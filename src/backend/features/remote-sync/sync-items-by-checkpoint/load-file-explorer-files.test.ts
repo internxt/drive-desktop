@@ -26,11 +26,11 @@ describe('load-file-explorer-files', () => {
 
     getFileInfoMock
       .mockResolvedValueOnce({
-        data: { uuid: 'fileUuid1' as FileUuid, onDiskSize: 10, pinState: PinState.AlwaysLocal },
+        data: { uuid: 'fileUuid1' as FileUuid, onDiskSize: 10, pinState: PinState.AlwaysLocal, fileId: 1n },
       })
       .mockResolvedValueOnce({})
       .mockResolvedValueOnce({
-        data: { uuid: 'fileUuid3' as FileUuid, onDiskSize: 30, pinState: PinState.OnlineOnly },
+        data: { uuid: 'fileUuid3' as FileUuid, onDiskSize: 30, pinState: PinState.OnlineOnly, fileId: (266n << 48n) | 5n },
       });
 
     // When
@@ -40,9 +40,9 @@ describe('load-file-explorer-files', () => {
       files,
       parentUuid,
       items: [
-        { path: abs('/file1'), stats: stats({ mtimeMs: 1, size: 100, ino: 1 }) },
-        { path: abs('/file2'), stats: stats({ mtimeMs: 2, size: 200, ino: 2 }) },
-        { path: abs('/file3'), stats: stats({ mtimeMs: 3, size: 300, ino: 3 }) },
+        { path: abs('/file1'), stats: stats({ mtimeMs: 1, size: 100 }) },
+        { path: abs('/file2'), stats: stats({ mtimeMs: 2, size: 200 }) },
+        { path: abs('/file3'), stats: stats({ mtimeMs: 3, size: 300 }) },
       ],
     });
 
@@ -75,8 +75,8 @@ describe('load-file-explorer-files', () => {
     );
 
     calls(addToFileIdsWalkMock).toStrictEqual([
-      { walk, value: 1, entry: { type: 'file', uuid: 'fileUuid1' } },
-      { walk, value: 3, entry: { type: 'file', uuid: 'fileUuid3' } },
+      { walk, value: 1n, entry: { type: 'file', uuid: 'fileUuid1' } },
+      { walk, value: (266n << 48n) | 5n, entry: { type: 'file', uuid: 'fileUuid3' } },
     ]);
   });
 
