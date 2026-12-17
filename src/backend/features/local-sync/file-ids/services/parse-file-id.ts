@@ -5,10 +5,14 @@ type Props = {
   value: unknown;
 };
 
-export function parseFileId({ value }: Props): Result<FileId, Error> {
-  if (typeof value !== 'bigint' || value <= 0n) {
-    return Result.err(new Error(`Invalid file id: ${String(value)}`));
-  }
+const FILE_ID_PATTERN = /^[1-9]\d*$/;
 
-  return Result.ok(String(value) as FileId);
+function isFileId(value: string): value is FileId {
+  return FILE_ID_PATTERN.test(value);
+}
+
+export function parseFileId({ value }: Props): Result<FileId, Error> {
+  const candidate = typeof value === 'bigint' ? value.toString() : '';
+
+  return isFileId(candidate) ? Result.ok(candidate) : Result.err(new Error('Invalid file id'));
 }
