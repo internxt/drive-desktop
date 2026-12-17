@@ -2,6 +2,7 @@ import { FileUuid } from '@/apps/main/database/entities/DriveFile';
 import { FolderUuid } from '@/apps/main/database/entities/DriveFolder';
 import { SyncContext } from '@/apps/sync-engine/config';
 import { LocalSync } from '@/backend/features';
+import { FileIdsWalk } from '@/backend/features/local-sync/file-ids';
 import { VIRTUAL_DRIVE_TREE_TRAVERSAL_CONCURRENCY } from '@/backend/features/virtual-drive/tree-traversal/concurrency';
 import { traverseDepthFirst } from '@/backend/features/virtual-drive/tree-traversal/traverse-depth-first';
 import { AbsolutePath } from '@/context/local/localFile/infrastructure/AbsolutePath';
@@ -28,18 +29,30 @@ export async function loadInMemoryPaths({ ctx }: { ctx: SyncContext }) {
   const files: FileExplorerFiles = new Map();
   const folders: FileExplorerFolders = new Map();
   const root: StackItem = { path: ctx.rootPath, uuid: ctx.rootUuid, requiresPlaceholderLoad: false };
+  const walk = LocalSync.FileIds.startFileIdsWalk({ ctx });
 
   await traverseDepthFirst<StackItem>({
     root,
     abortSignal: ctx.abortController?.signal,
-    processNode: (item) => loadFolder({ ctx, folders, item }),
-    processChildren: (item) => processChildren({ ctx, item, files }),
+    processNode: (item) => loadFolder({ ctx, folders, item, walk }),
+    processChildren: (item) => processChildren({ ctx, item, files, walk }),
   });
+  LocalSync.FileIds.flushFileIdsWalk({ walk });
 
   return { files, folders };
 }
 
-async function loadFolder({ ctx, folders, item }: { ctx: SyncContext; folders: FileExplorerFolders; item: StackItem }): Promise<boolean> {
+async function loadFolder({
+  ctx,
+  folders,
+  item,
+  walk,
+}: {
+  ctx: SyncContext;
+  folders: FileExplorerFolders;
+  item: StackItem;
+  walk: FileIdsWalk;
+}): Promise<boolean> {
   if (!item.requiresPlaceholderLoad) return true;
 
   const { data: placeholder } = await NodeWin.getFolderInfo({ ctx, path: item.path });
@@ -47,7 +60,7 @@ async function loadFolder({ ctx, folders, item }: { ctx: SyncContext; folders: F
 
   item.uuid = placeholder.uuid;
   folders.set(placeholder.uuid, { path: item.path, parentUuid: item.parentUuid });
-  LocalSync.FileIds.recordFileId({ ctx, value: placeholder.fileId, entry: { type: 'folder', uuid: placeholder.uuid } });
+  LocalSync.FileIds.addToFileIdsWalk({ walk, value: placeholder.fileId, entry: { type: 'folder', uuid: placeholder.uuid } });
   return true;
 }
 
@@ -55,10 +68,12 @@ async function processChildren({
   ctx,
   item,
   files,
+  walk,
 }: {
   ctx: SyncContext;
   item: StackItem;
   files: FileExplorerFiles;
+  walk: FileIdsWalk;
 }): Promise<Array<StackItem>> {
   const parentUuid = item.uuid;
   if (!parentUuid) return [];
@@ -72,11 +87,11 @@ async function processChildren({
   });
 
   await loadFileExplorerFiles({
-    ctx,
     concurrency: VIRTUAL_DRIVE_TREE_TRAVERSAL_CONCURRENCY,
     files,
     items: items.files,
     parentUuid,
+    walk,
   });
   return items.folders.map<StackItem>(({ path }) => ({ path, parentUuid, requiresPlaceholderLoad: true }));
 }

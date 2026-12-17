@@ -1,5 +1,4 @@
 import { WorkerConfig, workers } from '@/apps/main/remote-sync/store';
-import { LocalSync } from '@/backend/features';
 import { Addon } from '@/node-win/addon-wrapper';
 
 export async function cleanSyncEngineWorker({ worker }: { worker: WorkerConfig }) {
@@ -25,7 +24,6 @@ export async function cleanSyncEngineWorker({ worker }: { worker: WorkerConfig }
   } finally {
     if (workers.get(ctx.workspaceId) === worker) {
       workers.delete(ctx.workspaceId);
-      LocalSync.FileIds.clearFileIds({ workspaceId: ctx.workspaceId });
     }
   }
 }

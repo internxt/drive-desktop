@@ -111,3 +111,10 @@ export type RecoverySyncObserved = {
   uuid: string;
   remoteStatus: 'EXISTS' | 'TRASHED' | 'DELETED';
 };
+
+export type LocalFileId = {
+  rootUuid: string;
+  fileId: string;
+  itemType: 'file' | 'folder';
+  uuid: string;
+};

@@ -4,7 +4,6 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { TEST_FILES } from 'tests/vitest/mocks.helper.test';
 import { FolderUuid } from '@/apps/main/database/entities/DriveFolder';
 import { sleep } from '@/apps/main/util';
-import { LocalSync } from '@/backend/features';
 import { updateFolderPlaceholder } from '@/backend/features/remote-sync/file-explorer/update-folder-placeholder';
 import { addUnreconciledFolder, removeUnreconciledFolder } from '@/backend/features/remote-sync/unreconciled-folders';
 import { join } from '@/context/local/localFile/infrastructure/AbsolutePath';
@@ -17,7 +16,7 @@ import { setupWatcher } from './watcher.helper.test';
 
 describe('watcher-on-unlink-unreconciled', () => {
   const getFolderInfoMock = partialSpyOn(NodeWin, 'getFolderInfo');
-  const getFileIdMock = partialSpyOn(LocalSync.FileIds, 'getFileId');
+  const getLocalFileIdMock = partialSpyOn(SqliteModule.LocalFileIdModule, 'getLocalFileId');
   const getFolderByUuidMock = partialSpyOn(SqliteModule.FolderModule, 'getByUuid');
   const deleteFolderByUuidMock = partialSpyOn(ipcMain, 'deleteFolderByUuid');
   const deleteFileByUuidMock = partialSpyOn(ipcMain, 'deleteFileByUuid');
@@ -39,7 +38,7 @@ describe('watcher-on-unlink-unreconciled', () => {
     await writeFile(join(parent, 'child', 'file.txt'), 'content');
 
     getFolderInfoMock.mockResolvedValue({ data: { uuid: 'parentUuid' as FolderUuid } });
-    getFileIdMock.mockReturnValue({ type: 'folder', uuid: 'remoteFolderUuid' as FolderUuid });
+    getLocalFileIdMock.mockReturnValue({ data: { rootUuid: 'rootUuid', fileId: '1', itemType: 'folder', uuid: 'remoteFolderUuid' } });
     getFolderByUuidMock.mockReturnValue({
       data: { uuid: 'remoteFolderUuid' as FolderUuid, name: 'parent', parentUuid: 'parentUuid', status: 'EXISTS' },
     });
