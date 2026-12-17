@@ -15,6 +15,7 @@ import { initWatcher } from '@/node-win/watcher/watcher';
 describe('create-placeholder', () => {
   const createFileMock = partialSpyOn(Sync.Actions, 'createFile');
   const getByNameMock = partialSpyOn(SqliteModule.FileModule, 'getByName');
+  const setLocalFileIdsMock = partialSpyOn(SqliteModule.LocalFileIdModule, 'setLocalFileIds');
 
   const providerName = 'Internxt Drive';
   const providerId = randomUUID();
@@ -24,6 +25,7 @@ describe('create-placeholder', () => {
   beforeEach(async () => {
     createFileMock.mockResolvedValue({ uuid: randomUUID() as FileUuid });
     getByNameMock.mockResolvedValue({});
+    setLocalFileIdsMock.mockReturnValue({ data: undefined });
 
     await VirtualDrive.createSyncRootFolder({ rootPath });
     await Addon.registerSyncRoot({ rootPath, providerId, providerName });
