@@ -1,6 +1,8 @@
 import { Result } from '@internxt/drive-desktop-core/build/common/result';
 import { basename } from 'node:path';
 import { removeUploadIssues } from '@/apps/main/background-processes/issues';
+import { FileUuid } from '@/apps/main/database/entities/DriveFile';
+import { FolderUuid } from '@/apps/main/database/entities/DriveFolder';
 import { SyncContext } from '@/apps/sync-engine/config';
 import { LocalSync } from '@/backend/features';
 import { FileIdEntry } from '@/backend/features/local-sync/file-ids';
@@ -41,7 +43,7 @@ export async function onUnlink({ ctx, path, type, internalId }: Props) {
   if (!parentInfo) return;
 
   /**
-   * v2.7.5 Victor Fernandez
+   * v2.7.4 Victor Fernandez
    * Since the item is deleted we cannot read its placeholderId from the file explorer. We used to
    * look it up by name in sqlite, but when an item is replaced from the web the new one has the
    * same name and we trashed it. So we resolve the item by its file id, and skip it if we do not know it.
@@ -70,13 +72,16 @@ export async function onUnlink({ ctx, path, type, internalId }: Props) {
   }
 }
 
-function takeFileIdEntry({ ctx, internalId }: { ctx: SyncContext; internalId: number }) {
+function takeFileIdEntry({ ctx, internalId }: { ctx: SyncContext; internalId: number }): FileIdEntry | undefined {
   const fileId = LocalSync.FileIds.parseFileId({ value: internalId });
   if (Result.isError(fileId)) return;
 
-  const entry = LocalSync.FileIds.getFileId({ ctx, fileId: fileId.data });
-  LocalSync.FileIds.deleteFileId({ ctx, fileId: fileId.data });
-  return entry;
+  const { data: row } = SqliteModule.LocalFileIdModule.getLocalFileId({ rootUuid: ctx.rootUuid, fileId: fileId.data });
+  SqliteModule.LocalFileIdModule.deleteLocalFileIds({ rootUuid: ctx.rootUuid, fileIds: [fileId.data] });
+
+  if (!row) return;
+  if (row.itemType === 'file') return { type: 'file', uuid: row.uuid as FileUuid };
+  return { type: 'folder', uuid: row.uuid as FolderUuid };
 }
 
 function getItem({ entry }: { entry: FileIdEntry }) {

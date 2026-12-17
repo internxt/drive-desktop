@@ -1,8 +1,6 @@
 import * as issues from '@/apps/main/background-processes/issues';
 import { FileUuid } from '@/apps/main/database/entities/DriveFile';
 import { FolderUuid } from '@/apps/main/database/entities/DriveFolder';
-import { LocalSync } from '@/backend/features';
-import { FileId } from '@/backend/features/local-sync/file-ids';
 import { addUnreconciledFolder, removeUnreconciledFolder } from '@/backend/features/remote-sync/unreconciled-folders';
 import { abs } from '@/context/local/localFile/infrastructure/AbsolutePath';
 import * as ipcMain from '@/infra/drive-server-wip/out/ipc-main';
@@ -21,9 +19,17 @@ describe('on-unlink', () => {
   const deleteFolderByUuidMock = partialSpyOn(ipcMain, 'deleteFolderByUuid');
   const isBeingPreservedMock = partialSpyOn(SqliteModule.RecoverySyncModule, 'isBeingPreserved');
   const removeUploadIssuesMock = partialSpyOn(issues, 'removeUploadIssues');
+  const getLocalFileIdMock = partialSpyOn(SqliteModule.LocalFileIdModule, 'getLocalFileId');
+  const deleteLocalFileIdsMock = partialSpyOn(SqliteModule.LocalFileIdModule, 'deleteLocalFileIds');
 
   const ctx = { workspaceId: '', rootUuid: 'rootUuid' as FolderUuid, logger: loggerMock };
-  const fileId = '123' as FileId;
+  const fileId = '123';
+
+  function storeRow(itemType: 'file' | 'folder') {
+    getLocalFileIdMock.mockImplementation((props) => ({
+      data: props.fileId === fileId ? { rootUuid: 'rootUuid', fileId, itemType, uuid: 'uuid' } : undefined,
+    }));
+  }
 
   let props: TestProps<typeof onUnlink>;
 
@@ -31,7 +37,7 @@ describe('on-unlink', () => {
     getFolderInfoMock.mockResolvedValue({ data: { uuid: 'parentUuid' as FolderUuid } });
     getFileByUuidMock.mockReturnValue({ data: { uuid: 'uuid' as FileUuid, name: 'file.txt', parentUuid: 'parentUuid', status: 'EXISTS' } });
     isBeingPreservedMock.mockReturnValue({ data: false });
-    LocalSync.FileIds.setFileId({ ctx, fileId, entry: { type: 'file', uuid: 'uuid' as FileUuid } });
+    storeRow('file');
 
     props = {
       ctx,
@@ -39,10 +45,6 @@ describe('on-unlink', () => {
       type: 'file',
       internalId: 123,
     };
-  });
-
-  afterEach(() => {
-    LocalSync.FileIds.clearFileIds({});
   });
 
   it('should remove the upload issues of a file that is not a placeholder', async () => {
@@ -61,7 +63,7 @@ describe('on-unlink', () => {
     await onUnlink(props as any);
     // Then
     calls(deleteFileByUuidMock).toHaveLength(0);
-    expect(LocalSync.FileIds.getFileId({ ctx, fileId })).toBeUndefined();
+    call(deleteLocalFileIdsMock).toStrictEqual({ rootUuid: 'rootUuid', fileIds: [fileId] });
   });
 
   it('should unlink the file mapped to the file id and forget the file id', async () => {
@@ -72,7 +74,8 @@ describe('on-unlink', () => {
     call(getFileByUuidMock).toStrictEqual({ uuid: 'uuid' });
     call(isBeingPreservedMock).toStrictEqual({ rootUuid: 'rootUuid', itemType: 'file', uuid: 'uuid' });
     call(deleteFileByUuidMock).toMatchObject({ path: '/parent/file.txt', uuid: 'uuid' });
-    expect(LocalSync.FileIds.getFileId({ ctx, fileId })).toBeUndefined();
+    call(getLocalFileIdMock).toStrictEqual({ rootUuid: 'rootUuid', fileId });
+    call(deleteLocalFileIdsMock).toStrictEqual({ rootUuid: 'rootUuid', fileIds: [fileId] });
   });
 
   it('should skip an unknown file id', async () => {
@@ -170,7 +173,7 @@ describe('on-unlink', () => {
 
   describe('what happens for folder', () => {
     beforeEach(() => {
-      LocalSync.FileIds.setFileId({ ctx, fileId, entry: { type: 'folder', uuid: 'uuid' as FolderUuid } });
+      storeRow('folder');
       getFolderByUuidMock.mockReturnValue({
         data: { uuid: 'uuid' as FolderUuid, name: 'folder', parentUuid: 'parentUuid', status: 'EXISTS' },
       });
