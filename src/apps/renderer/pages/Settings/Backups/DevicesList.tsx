@@ -48,7 +48,7 @@ export function DevicesList({ className }: DevicesSideBarProps) {
   const { deviceState, current, selected, setSelected } = useContext(DeviceContext);
   const { devices } = useDevices();
 
-  const devicesWithoutCurrent = devices.filter((device) => deviceState.status === 'SUCCESS' && device.id !== deviceState.device.id);
+  const devicesWithoutCurrent = devices.filter((device) => deviceState.status === 'SUCCESS' && device.uuid !== deviceState.device.uuid);
 
   return (
     <aside className={className}>
@@ -62,7 +62,7 @@ export function DevicesList({ className }: DevicesSideBarProps) {
               </li>
             )}
             {devicesWithoutCurrent.map((device) => (
-              <li className="my-1" key={device.id}>
+              <li className="my-1" key={device.uuid}>
                 {<DevicePill device={device} selected={device === selected} setSelected={setSelected} />}
               </li>
             ))}

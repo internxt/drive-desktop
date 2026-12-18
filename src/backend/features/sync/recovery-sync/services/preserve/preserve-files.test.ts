@@ -85,6 +85,23 @@ describe('preserve-files', () => {
       { uuid: 'missing' },
       { uuid: 'inMovedFolder' },
     ]);
+
+    calls(loggerMock.debug).toMatchObject([
+      { msg: 'Recovery sync file marked as removed without moving it', uuid: 'online', path: 'C:/Drive/online.txt', onDiskSize: 0 },
+      { msg: 'Recovery sync file marked as removed without moving it', uuid: 'missing' },
+    ]);
+  });
+
+  it('should report a file left in place because it changed', async () => {
+    // Given
+    getFilesToPreserveMock.mockReturnValueOnce({ data: [removed('file1')] });
+    onDisk('file1', 'C:/Drive/a.txt');
+    preserveItemMock.mockResolvedValueOnce({ data: 'conflict' });
+    // When
+    const { data } = await preserveFiles(props);
+    // Then
+    expect(data).toStrictEqual(['C:/Drive/a.txt']);
+    calls(loggerMock.error).toHaveLength(0);
   });
 
   it.each([{ data: 'failed' as const }, { error: new Error('NON_EXISTS') }])(

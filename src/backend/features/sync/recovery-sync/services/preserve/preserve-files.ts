@@ -22,7 +22,7 @@ type Props = {
  * A file with contents on disk is moved, also when its download was interrupted, so the user keeps the data there is.
  * A file without contents on disk is only marked as removed: it is online only, it is not in the Drive folder,
  * or it went with its removed parent folder. Nothing is downloaded just to preserve it.
- * Returns the files that could not be preserved; they stay in place with their status unchanged.
+ * Returns the files that could not be preserved or were left in place because they changed; they stay with their status unchanged.
  */
 export async function preserveFiles({ ctx, run, files, movedFolders }: Props): Promise<Result<AbsolutePath[], Error>> {
   const { rootUuid, userUuid, workspaceId } = ctx;
@@ -63,6 +63,22 @@ async function preserveFile({
   const local = files.get(uuid as FileUuid);
 
   if (!local || local.onDiskSize === 0 || movedFolders.some((parent) => isInsidePath({ parent, path: local.path }))) {
+    /**
+     * v2.7.4 Alexis Mora
+     * A removed file that is online only, or that File Explorer did not list, is only marked as removed and never moved.
+     * If File Explorer missed a file that is still on disk, it stays in the Drive folder without being reported,
+     * so the log shows which files took this path.
+     */
+    if (!local || local.onDiskSize === 0) {
+      ctx.logger.debug({
+        tag: 'RECOVERY-SYNC',
+        msg: 'Recovery sync file marked as removed without moving it',
+        uuid,
+        path: local?.path,
+        onDiskSize: local?.onDiskSize,
+      });
+    }
+
     const removed = SqliteModule.RecoverySyncModule.markRemovedIfEligible({
       rootUuid: ctx.rootUuid,
       userUuid: ctx.userUuid,
@@ -79,6 +95,8 @@ async function preserveFile({
     ctx.logger.error({ tag: 'RECOVERY-SYNC', msg: 'Recovery sync file could not be preserved', path: local.path, error: stage.error });
     return Result.ok(local.path);
   }
+
+  if (stage.data === 'conflict') return Result.ok(local.path);
 
   return Result.ok(undefined);
 }
