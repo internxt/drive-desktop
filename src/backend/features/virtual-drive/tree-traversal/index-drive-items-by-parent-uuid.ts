@@ -1,5 +1,6 @@
 import { SimpleDriveFile } from '@/apps/main/database/entities/DriveFile';
 import { SimpleDriveFolder } from '@/apps/main/database/entities/DriveFolder';
+import { indexByParentUuid } from '@/core/utils/index-by-parent-uuid';
 
 type Props = {
   files: SimpleDriveFile[];
@@ -16,19 +17,4 @@ export function indexDriveItemsByParentUuid({ files, folders }: Props): DriveIte
     filesByParentUuid: indexByParentUuid(files),
     foldersByParentUuid: indexByParentUuid(folders),
   };
-}
-
-function indexByParentUuid<T extends { parentUuid?: string }>(items: T[]) {
-  const itemsByParentUuid = new Map<string | undefined, T[]>();
-
-  for (const item of items) {
-    const itemsInParent = itemsByParentUuid.get(item.parentUuid);
-    if (itemsInParent) {
-      itemsInParent.push(item);
-    } else {
-      itemsByParentUuid.set(item.parentUuid, [item]);
-    }
-  }
-
-  return itemsByParentUuid;
 }
