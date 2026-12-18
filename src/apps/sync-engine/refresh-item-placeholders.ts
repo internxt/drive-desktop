@@ -4,6 +4,7 @@ import { loadInMemoryPaths } from '@/backend/features/remote-sync/sync-items-by-
 import { VIRTUAL_DRIVE_TREE_TRAVERSAL_CONCURRENCY } from '@/backend/features/virtual-drive/tree-traversal/concurrency';
 import { traverse } from '@/context/virtual-drive/items/application/Traverser';
 import { measurePerfomance } from '@/core/utils/measure-performance';
+import { runOneAtATimeByKey } from '@/core/utils/run-one-at-a-time-by-key';
 import { SqliteModule } from '@/infra/sqlite/sqlite.module';
 import { SyncContext } from './config';
 
@@ -12,7 +13,22 @@ type Props = {
   isFirstExecution: boolean;
 };
 
-export async function refreshItemPlaceholders({ ctx, isFirstExecution }: Props): Promise<Result<boolean, Error>> {
+/**
+ * v2.7.4 Victor Fernandez
+ * Overlapping refreshes of the same context crashed the app with out of memory on big accounts, so they run one at a time.
+ */
+const refreshOneAtATime = runOneAtATimeByKey<SyncContext, boolean, boolean>({
+  run: ({ key, input }) => refresh({ ctx: key, isFirstExecution: input }),
+});
+
+export function refreshItemPlaceholders({ ctx, isFirstExecution }: Props): Promise<Result<boolean, Error>> {
+  return refreshOneAtATime({ key: ctx, input: isFirstExecution });
+}
+
+async function refresh({ ctx, isFirstExecution }: Props): Promise<Result<boolean, Error>> {
+  const { signal } = ctx.abortController;
+  if (signal.aborted) return Result.err(signal.reason instanceof Error ? signal.reason : new Error(String(signal.reason)));
+
   try {
     const time = await measurePerfomance(async () => {
       const [database, fileExplorer] = await Promise.all([getDatabaseItems({ ctx }), loadInMemoryPaths({ ctx })]);

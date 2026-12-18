@@ -42,6 +42,41 @@ describe('refresh-item-placeholders', () => {
     expect(props.ctx.logger.error).toHaveBeenCalledWith({ msg: 'Error refreshing item placeholders', error });
   });
 
+  it('runs each request after the previous one with its own isFirstExecution', async () => {
+    // Given
+    const pass = Promise.withResolvers<undefined>();
+    traverseMock.mockReturnValueOnce(pass.promise);
+    const results = [refreshItemPlaceholders({ ...props, isFirstExecution: true }), refreshItemPlaceholders(props)];
+    await vi.waitFor(() => expect(traverseMock).toHaveBeenCalledTimes(1));
+    // When
+    pass.resolve(undefined);
+    await Promise.all(results);
+    // Then
+    expect(traverseMock).toHaveBeenCalledTimes(2);
+    expect(traverseMock).toHaveBeenNthCalledWith(1, expect.objectContaining({ isFirstExecution: true }));
+    expect(traverseMock).toHaveBeenNthCalledWith(2, expect.objectContaining({ isFirstExecution: false }));
+  });
+
+  it('returns the abort reason without refreshing when the context is aborted', async () => {
+    // Given
+    props.ctx.abortController.abort();
+    // When
+    const result = await refreshItemPlaceholders(props);
+    // Then
+    expect(result.error?.name).toBe('AbortError');
+    expect(traverseMock).not.toHaveBeenCalled();
+  });
+
+  it('turns an abort reason that is not an Error into an error', async () => {
+    // Given
+    props.ctx.abortController.abort('Logged out');
+    // When
+    const result = await refreshItemPlaceholders(props);
+    // Then
+    expect(result.error?.message).toBe('Logged out');
+    expect(traverseMock).not.toHaveBeenCalled();
+  });
+
   it('normalizes non-Error exceptions into the error result', async () => {
     // Given
     pathsMock.mockRejectedValueOnce('Explorer read failed');
