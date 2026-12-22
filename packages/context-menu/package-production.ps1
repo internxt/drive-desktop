@@ -24,8 +24,6 @@ if (Test-Path -LiteralPath $developmentCertificatePath) {
   Remove-Item -LiteralPath $developmentCertificatePath -Force
 }
 
-# package.ps1 writes the required production publisher into the manifest and
-# generates the unsigned MSIX. DigiCert signs that MSIX in the following step.
 & $packageScriptPath
 
 if ($LASTEXITCODE -ne 0) {

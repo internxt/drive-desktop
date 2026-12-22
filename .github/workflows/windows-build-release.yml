@@ -5,8 +5,13 @@ on:
 
 jobs:
   build_release:
+    if: github.ref == 'refs/heads/main'
     runs-on: windows-2022
     timeout-minutes: 15
+
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - name: Checkout code
@@ -42,9 +47,6 @@ jobs:
           NEW_CRYPTO_KEY: ${{ secrets.NEW_CRYPTO_KEY }}
           PAYMENTS_URL: ${{ vars.PAYMENTS_URL }}
           PORT: ${{ vars.PORT }}
-          SM_API_KEY: ${{ secrets.SM_API_KEY }}
-          SM_CLIENT_CERT_PASSWORD: ${{ secrets.SM_CLIENT_CERT_PASSWORD }}
-          SM_CLIENT_CERT_FILE_B64: ${{ secrets.SM_CLIENT_CERT_FILE_B64 }}
           SENTRY_DSN: ${{ vars.SENTRY_DSN }}
           SENTRY_ENVIRONMENT: ${{ vars.SENTRY_ENVIRONMENT }}
         run: |
@@ -57,9 +59,6 @@ jobs:
           echo "NEW_CRYPTO_KEY=$NEW_CRYPTO_KEY" >> .env
           echo "PAYMENTS_URL=$PAYMENTS_URL" >> .env
           echo "PORT=$PORT" >> .env
-          echo "SM_API_KEY=$SM_API_KEY" >> .env
-          echo "SM_CLIENT_CERT_PASSWORD=$SM_CLIENT_CERT_PASSWORD" >> .env
-          echo "SM_CLIENT_CERT_FILE_B64=$SM_CLIENT_CERT_FILE_B64" >> .env
           echo "SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT" >> .env
           echo "SENTRY_DSN=$SENTRY_DSN" >> .env
 
@@ -75,16 +74,28 @@ jobs:
       - name: Build application and context menu extension
         run: npm run build:release
 
-      - name: Code signing with Software Trust Manager
-        uses: digicert/ssm-code-signing@fb61e357690ad6aaa11c372000c37fb74d35c000 #v1.1.1
+      - name: Install Microsoft Artifact Signing client
+        shell: pwsh
+        run: >
+          nuget install Microsoft.ArtifactSigning.Client -Version 1.0.151 -Source https://api.nuget.org/v3/index.json -NonInteractive -ExcludeVersion -OutputDirectory "$env:RUNNER_TEMP"
+
+
+      - name: Authenticate to Azure with GitHub OIDC
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
       - name: Sign build
+        shell: pwsh
         run: release\sign.ps1
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: signed-windows-build
+          if-no-files-found: error
           path: |
             build/Internxt-Setup-*.exe
             build/Internxt-Setup-*.exe.blockmap

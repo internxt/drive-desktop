@@ -39,9 +39,6 @@ jobs:
           NEW_CRYPTO_KEY: ${{ secrets.NEW_CRYPTO_KEY }}
           PAYMENTS_URL: ${{ vars.PAYMENTS_URL }}
           PORT: ${{ vars.PORT }}
-          SM_API_KEY: ${{ secrets.SM_API_KEY }}
-          SM_CLIENT_CERT_PASSWORD: ${{ secrets.SM_CLIENT_CERT_PASSWORD }}
-          SM_CLIENT_CERT_FILE_B64: ${{ secrets.SM_CLIENT_CERT_FILE_B64 }}
           E2E_TEST_USER: ${{ secrets.E2E_TEST_USER }}
           E2E_TEST_PASSWORD: ${{ secrets.E2E_TEST_PASSWORD }}
         run: |
@@ -52,9 +49,6 @@ jobs:
           echo "NEW_CRYPTO_KEY=$NEW_CRYPTO_KEY" >> .env
           echo "PAYMENTS_URL=$PAYMENTS_URL" >> .env
           echo "PORT=$PORT" >> .env
-          echo "SM_API_KEY=$SM_API_KEY" >> .env
-          echo "SM_CLIENT_CERT_PASSWORD=$SM_CLIENT_CERT_PASSWORD" >> .env
-          echo "SM_CLIENT_CERT_FILE_B64=$SM_CLIENT_CERT_FILE_B64" >> .env
           echo "E2E_TEST_USER=$E2E_TEST_USER" >> .env
           echo "E2E_TEST_PASSWORD=$E2E_TEST_PASSWORD" >> .env
 

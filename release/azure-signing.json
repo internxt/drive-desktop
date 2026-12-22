@@ -1,0 +1,16 @@
+{
+  "Endpoint": "https://neu.codesigning.azure.net/",
+  "CodeSigningAccountName": "InternxtDrive",
+  "CertificateProfileName": "windows-app",
+  "ExcludeCredentials": [
+    "EnvironmentCredential",
+    "WorkloadIdentityCredential",
+    "ManagedIdentityCredential",
+    "SharedTokenCacheCredential",
+    "VisualStudioCredential",
+    "VisualStudioCodeCredential",
+    "AzurePowerShellCredential",
+    "AzureDeveloperCliCredential",
+    "InteractiveBrowserCredential"
+  ]
+}
