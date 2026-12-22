@@ -18,14 +18,14 @@ Use Azure Artifact Signing for Windows production builds. A code owner manually 
 
 ### Release order
 
-| Step | With DigiCert                                             | With Azure Artifact Signing                                                    |
-| ---- | --------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| 1    | Create the release branch.                                | Create the release branch.                                                     |
-| 2    | Test the unsigned build on the release branch.            | Test the unsigned build on the release branch.                                 |
-| 3    | Build and sign on the release branch.                     | Merge the release branch into `main`.                                          |
-| 4    | Test the signed build.                                    | Run **Windows build release** on `main` to build and sign.                     |
-| 5    | Publish on GitHub and through the other release channels. | Test the signed build from that run.                                           |
-| 6    | Merge the release branch into `main`.                     | Publish the tested artifacts on GitHub and through the other release channels. |
+| Step | With DigiCert | With Azure Artifact Signing |
+| --- | --- | --- |
+| 1 | Create the release branch. | Create the release branch. |
+| 2 | Test the unsigned build on the release branch. | Test the unsigned build on the release branch. |
+| 3 | Build and sign on the release branch. | Merge the release branch into `main`. |
+| 4 | Test the signed build. | Run **Windows build release** on `main` to build and sign. |
+| 5 | Publish on GitHub and through the other release channels. | Test the signed build from that run. |
+| 6 | Merge the release branch into `main`. | Publish the tested artifacts on GitHub and through the other release channels. |
 
 Merging does not publish a release. The workflow uploads the installer, its `.blockmap` and `latest.yml` together as `signed-windows-build`. Check the run's commit SHA against the intended release before testing. Publish the exact files from that run. Rebuilding from a newer `main` can include changes the team has never tested.
 
