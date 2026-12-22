@@ -14,7 +14,7 @@ We wanted to remove long-lived signing credentials from GitHub and keep the manu
 
 ## Decision
 
-Use Azure Artifact Signing for Windows production builds. A release engineer manually runs [Windows build release](../../.github/workflows/windows-build-release.yml) on `main`. The job skips other branches and tags. Microsoft Entra ID independently checks the repository and branch in the GitHub OpenID Connect (OIDC) token before issuing a short-lived Azure access token. A branch credential lets us keep the existing manual trigger without adding a GitHub Environment or a separate approval for each run.
+Use Azure Artifact Signing for Windows production builds. A code owner manually runs [Windows build release](../../.github/workflows/windows-build-release.yml) on `main`. The job skips other branches and tags. Microsoft Entra ID independently checks the repository and branch in the GitHub OpenID Connect (OIDC) token before issuing a short-lived Azure access token. A branch credential lets us keep the existing manual trigger without adding a GitHub Environment or a separate approval for each run.
 
 ### Release order
 
