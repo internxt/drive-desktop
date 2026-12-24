@@ -113,4 +113,35 @@ describe('traverse', () => {
       { remote: { absolutePath: '/drive/parent1/parent2/child3' } },
     ]);
   });
+
+  it('should delete the replaced item before creating the new one with the same name', async () => {
+    // Given
+    props = mockProps<typeof traverse>({
+      ...props,
+      database: {
+        files: [
+          { parentUuid: 'root' as FolderUuid, name: 'report', status: 'EXISTS' },
+          { parentUuid: 'root' as FolderUuid, name: 'report', status: 'TRASHED' },
+        ],
+        folders: [
+          { parentUuid: 'root' as FolderUuid, name: 'album', status: 'EXISTS' },
+          { parentUuid: 'root' as FolderUuid, name: 'album', status: 'TRASHED' },
+        ],
+      },
+    });
+    updateFolderPlaceholderMock.mockResolvedValue(true);
+    let releaseDelete = () => {};
+    deleteItemPlaceholderMock.mockImplementationOnce(() => new Promise<void>((resolve) => (releaseDelete = resolve)));
+    // When
+    const promise = traverse(props);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    // Then
+    expect(updateFilePlaceholderMock).not.toHaveBeenCalled();
+    releaseDelete();
+    await promise;
+
+    const [deleteFileOrder, deleteFolderOrder] = deleteItemPlaceholderMock.mock.invocationCallOrder;
+    expect(deleteFileOrder).toBeLessThan(updateFilePlaceholderMock.mock.invocationCallOrder[0]);
+    expect(deleteFolderOrder).toBeLessThan(updateFolderPlaceholderMock.mock.invocationCallOrder[0]);
+  });
 });

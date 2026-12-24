@@ -105,12 +105,22 @@ async function processFolderChildren({
   const filesInThisFolder = filesByParentUuid.get(folder.uuid);
   const foldersInThisFolder = foldersByParentUuid.get(folder.uuid);
 
+  /**
+   * v2.7.4 Victor Fernandez
+   * When an item is replaced from the web, the old one is trashed and another one takes its path.
+   * The old placeholder must be removed first. Otherwise, a new item is not created until the next sync,
+   * and a moved item is deleted instead of the old one.
+   */
   if (filesInThisFolder && filesInThisFolder.length > 0) {
-    await processFilesInFolder({ ctx, folder, files: filesInThisFolder, fileExplorer, isFirstExecution, limit });
+    const [deletedFiles, files] = splitDeleted(filesInThisFolder);
+    await processFilesInFolder({ ctx, folder, files: deletedFiles, fileExplorer, isFirstExecution, limit });
+    await processFilesInFolder({ ctx, folder, files, fileExplorer, isFirstExecution, limit });
   }
   if (!foldersInThisFolder || foldersInThisFolder.length === 0) return [];
 
-  return foldersInThisFolder.map((child) => {
+  const [deletedFolders, folders] = splitDeleted(foldersInThisFolder);
+
+  return [...deletedFolders, ...folders].map((child) => {
     const absolutePath = join(folder.absolutePath, child.name);
     return { folder: { ...child, absolutePath }, requiresPlaceholderUpdate: true };
   });
@@ -137,6 +147,12 @@ async function processFile({
   } else {
     await updateFilePlaceholder({ ctx, remote, files: fileExplorer.files, isFirstExecution });
   }
+}
+
+function splitDeleted<T extends { status: SimpleDriveFile['status'] | SimpleDriveFolder['status'] }>(items: T[]) {
+  const deleted = items.filter((item) => isDeletedOrTrashed(item.status));
+  const rest = items.filter((item) => !isDeletedOrTrashed(item.status));
+  return [deleted, rest] as const;
 }
 
 function isDeletedOrTrashed(status: SimpleDriveFile['status'] | SimpleDriveFolder['status']) {
