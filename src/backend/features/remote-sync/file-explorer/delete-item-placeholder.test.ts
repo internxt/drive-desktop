@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import trash from 'trash';
 import { FileUuid } from '@/apps/main/database/entities/DriveFile';
+import { FolderUuid } from '@/apps/main/database/entities/DriveFolder';
 import { abs } from '@/context/local/localFile/infrastructure/AbsolutePath';
 import * as originalFs from '@/infra/file-system/original-fs';
 import { NodeWin } from '@/infra/node-win/node-win.module';
@@ -23,6 +24,7 @@ describe('delete-item-placeholder', () => {
   const getFolderInfoMock = partialSpyOn(NodeWin, 'getFolderInfo');
 
   const uuid = 'uuid' as FileUuid;
+  const folderUuid = 'uuid' as FolderUuid;
   const localPath = abs('C://Users/user/InternxtDrive/item');
   const trashDir = String.raw`C:\.internxt-trash`;
   const trashPath = String.raw`C:\.internxt-trash\randomUUID`;
@@ -32,7 +34,7 @@ describe('delete-item-placeholder', () => {
   beforeEach(() => {
     randomUUIDMock.mockReturnValue('randomUUID' as any);
     getFileInfoMock.mockResolvedValue({ data: { uuid } });
-    getFolderInfoMock.mockResolvedValue({ data: { uuid } });
+    getFolderInfoMock.mockResolvedValue({ data: { uuid: folderUuid } });
     props = {
       ctx: { logger: loggerMock },
       remote: { absolutePath: localPath, uuid },
@@ -70,7 +72,7 @@ describe('delete-item-placeholder', () => {
 
   it('should not delete file if the path belongs to another item', async () => {
     // Given
-    getFileInfoMock.mockResolvedValue({ data: { uuid: 'other' } });
+    getFileInfoMock.mockResolvedValue({ data: { uuid: 'other' as FileUuid } });
     // When
     await deleteItemPlaceholder(props as any);
     // Then
@@ -81,7 +83,7 @@ describe('delete-item-placeholder', () => {
   it('should not delete folder if the path belongs to another item', async () => {
     // Given
     props.type = 'folder';
-    getFolderInfoMock.mockResolvedValue({ data: { uuid: 'other' } });
+    getFolderInfoMock.mockResolvedValue({ data: { uuid: 'other' as FolderUuid } });
     // When
     await deleteItemPlaceholder(props as any);
     // Then
