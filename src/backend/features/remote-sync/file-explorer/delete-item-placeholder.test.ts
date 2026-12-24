@@ -3,6 +3,7 @@ import trash from 'trash';
 import { FileUuid } from '@/apps/main/database/entities/DriveFile';
 import { abs } from '@/context/local/localFile/infrastructure/AbsolutePath';
 import * as originalFs from '@/infra/file-system/original-fs';
+import { NodeWin } from '@/infra/node-win/node-win.module';
 import { Addon } from '@/node-win/addon-wrapper';
 import { loggerFn, loggerMock } from '@/tests/vitest/mocks.helper.test';
 import { call, calls, deepMocked, partialSpyOn, TestProps } from '@/tests/vitest/utils.helper.test';
@@ -18,6 +19,8 @@ describe('delete-item-placeholder', () => {
   const trashMock = deepMocked(trash);
   const randomUUIDMock = deepMocked(randomUUID);
   const getFirstNonPlaceholderMock = partialSpyOn(Addon, 'getFirstNonPlaceholder');
+  const getFileInfoMock = partialSpyOn(NodeWin, 'getFileInfo');
+  const getFolderInfoMock = partialSpyOn(NodeWin, 'getFolderInfo');
 
   const uuid = 'uuid' as FileUuid;
   const localPath = abs('C://Users/user/InternxtDrive/item');
@@ -28,6 +31,8 @@ describe('delete-item-placeholder', () => {
 
   beforeEach(() => {
     randomUUIDMock.mockReturnValue('randomUUID' as any);
+    getFileInfoMock.mockResolvedValue({ data: { uuid } });
+    getFolderInfoMock.mockResolvedValue({ data: { uuid } });
     props = {
       ctx: { logger: loggerMock },
       remote: { absolutePath: localPath, uuid },
@@ -60,6 +65,36 @@ describe('delete-item-placeholder', () => {
     await deleteItemPlaceholder(props as any);
     // Then
     call(loggerFn).toMatchObject({ msg: 'Delete placeholder' });
+    call(rmMock).toStrictEqual(localPath);
+  });
+
+  it('should not delete file if the path belongs to another item', async () => {
+    // Given
+    getFileInfoMock.mockResolvedValue({ data: { uuid: 'other' } });
+    // When
+    await deleteItemPlaceholder(props as any);
+    // Then
+    call(loggerFn).toMatchObject({ msg: 'Path belongs to another item when deleting placeholder', uuid: 'other' });
+    calls(rmMock).toHaveLength(0);
+  });
+
+  it('should not delete folder if the path belongs to another item', async () => {
+    // Given
+    props.type = 'folder';
+    getFolderInfoMock.mockResolvedValue({ data: { uuid: 'other' } });
+    // When
+    await deleteItemPlaceholder(props as any);
+    // Then
+    call(loggerFn).toMatchObject({ msg: 'Path belongs to another item when deleting placeholder', uuid: 'other' });
+    calls(renameMock).toHaveLength(0);
+  });
+
+  it('should delete file if the placeholder cannot be read', async () => {
+    // Given
+    getFileInfoMock.mockResolvedValue({ error: new Error('NOT_A_PLACEHOLDER') });
+    // When
+    await deleteItemPlaceholder(props as any);
+    // Then
     call(rmMock).toStrictEqual(localPath);
   });
 

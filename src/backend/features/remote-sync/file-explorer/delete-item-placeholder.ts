@@ -4,6 +4,7 @@ import { ExtendedDriveFile } from '@/apps/main/database/entities/DriveFile';
 import { ExtendedDriveFolder } from '@/apps/main/database/entities/DriveFolder';
 import { SyncContext } from '@/apps/sync-engine/config';
 import { mkdir, rename, rm } from '@/infra/file-system/original-fs';
+import { NodeWin } from '@/infra/node-win/node-win.module';
 import { Addon } from '@/node-win/addon-wrapper';
 import { FileExplorerFiles, FileExplorerFolders, FileExplorerItem } from '../sync-items-by-checkpoint/load-in-memory-paths';
 
@@ -30,6 +31,24 @@ export async function deleteItemPlaceholder({ ctx, type, remote, locals }: Props
         localPath: local.path,
         type,
       });
+    }
+
+    /**
+     * v2.7.4 Victor Fernandez
+     * The local path comes from the snapshot taken when the refresh started. If another item has taken
+     * that path since then, the placeholder on disk is that one and it must not be deleted.
+     */
+    const placeholder =
+      type === 'file' ? await NodeWin.getFileInfo({ path: local.path }) : await NodeWin.getFolderInfo({ ctx, path: local.path });
+
+    if (placeholder.data && placeholder.data.uuid !== remote.uuid) {
+      ctx.logger.warn({
+        msg: 'Path belongs to another item when deleting placeholder',
+        path: local.path,
+        type,
+        uuid: placeholder.data.uuid,
+      });
+      return;
     }
 
     ctx.logger.debug({ msg: 'Delete placeholder', path: local.path, type });
