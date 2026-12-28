@@ -2,19 +2,22 @@ import { FileUuid } from '@/apps/main/database/entities/DriveFile';
 import { abs } from '@/context/local/localFile/infrastructure/AbsolutePath';
 import { NodeWin } from '@/infra/node-win/node-win.module';
 import { GetFileInfoError } from '@/infra/node-win/services/get-file-info';
+import { InSyncState } from '@/node-win/types/placeholder.type';
 import { loggerMock } from '@/tests/vitest/mocks.helper.test';
 import { call, calls, mockProps, partialSpyOn } from '@/tests/vitest/utils.helper.test';
 import * as createFile from './create-file';
 import { createPendingFiles } from './create-pending-files';
+import * as replaceFile from './replace-file';
 
 describe('create-pending-files', () => {
   const getFileInfoMock = partialSpyOn(NodeWin, 'getFileInfo');
   const createFileMock = partialSpyOn(createFile, 'createFile');
+  const replaceFileMock = partialSpyOn(replaceFile, 'replaceFile');
 
   const path = abs('/file.txt');
 
-  function createProps({ files = [{ path }], abortController = new AbortController() } = {}) {
-    return mockProps<typeof createPendingFiles>({ ctx: { abortController }, files });
+  function createProps({ files = [{ path }], abortController = new AbortController(), replaceNotSyncFiles = false } = {}) {
+    return mockProps<typeof createPendingFiles>({ ctx: { abortController }, files, replaceNotSyncFiles });
   }
 
   it('should ignore if the file is already a placeholder', async () => {
@@ -25,6 +28,37 @@ describe('create-pending-files', () => {
     await createPendingFiles(props);
     // Then
     calls(createFileMock).toHaveLength(0);
+  });
+
+  it('should replace a placeholder with a change waiting to be uploaded when asked to', async () => {
+    // Given
+    getFileInfoMock.mockResolvedValue({ data: { uuid: 'uuid' as FileUuid, inSyncState: InSyncState.NotSync } });
+    const props = createProps({ replaceNotSyncFiles: true });
+    // When
+    await createPendingFiles(props);
+    // Then
+    call(replaceFileMock).toMatchObject({ path, uuid: 'uuid' });
+    calls(createFileMock).toHaveLength(0);
+  });
+
+  it('should not replace a placeholder with a change waiting to be uploaded when not asked to', async () => {
+    // Given
+    getFileInfoMock.mockResolvedValue({ data: { uuid: 'uuid' as FileUuid, inSyncState: InSyncState.NotSync } });
+    const props = createProps();
+    // When
+    await createPendingFiles(props);
+    // Then
+    calls(replaceFileMock).toHaveLength(0);
+  });
+
+  it('should not replace a placeholder that is in sync', async () => {
+    // Given
+    getFileInfoMock.mockResolvedValue({ data: { uuid: 'uuid' as FileUuid, inSyncState: InSyncState.Sync } });
+    const props = createProps({ replaceNotSyncFiles: true });
+    // When
+    await createPendingFiles(props);
+    // Then
+    calls(replaceFileMock).toHaveLength(0);
   });
 
   it('should create file if it is not a placeholder', async () => {
