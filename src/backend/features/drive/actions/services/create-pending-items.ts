@@ -13,6 +13,7 @@ type Props = {
   parentUuid: FolderUuid;
   parentPath: AbsolutePath;
   isFirstExecution: boolean;
+  replaceNotSyncFiles?: boolean;
 };
 
 type PendingFolder = {
@@ -22,13 +23,13 @@ type PendingFolder = {
   isFirstExecution: boolean;
 };
 
-export async function createPendingItems({ ctx, parentUuid, parentPath, isFirstExecution }: Props) {
+export async function createPendingItems({ ctx, parentUuid, parentPath, isFirstExecution, replaceNotSyncFiles }: Props) {
   try {
     await traverseDepthFirst<PendingFolder>({
       root: { path: parentPath, uuid: parentUuid, isFirstExecution },
       abortSignal: ctx.abortController.signal,
       processNode: (folder) => resolveFolder({ ctx, folder }),
-      processChildren: (folder) => processFolderChildren({ ctx, folder }),
+      processChildren: (folder) => processFolderChildren({ ctx, folder, replaceNotSyncFiles }),
     });
   } catch (error) {
     ctx.logger.error({ msg: 'Error creating pending items', parentPath, error });
@@ -68,7 +69,15 @@ async function resolveFolder({ ctx, folder }: { ctx: SyncContext; folder: Pendin
   return false;
 }
 
-async function processFolderChildren({ ctx, folder }: { ctx: SyncContext; folder: PendingFolder }) {
+async function processFolderChildren({
+  ctx,
+  folder,
+  replaceNotSyncFiles,
+}: {
+  ctx: SyncContext;
+  folder: PendingFolder;
+  replaceNotSyncFiles?: boolean;
+}) {
   if (!folder.uuid) return [];
 
   const { files, folders } = await statReaddir({
@@ -79,7 +88,7 @@ async function processFolderChildren({ ctx, folder }: { ctx: SyncContext; folder
     },
   });
 
-  await createPendingFiles({ ctx, files, parentUuid: folder.uuid });
+  await createPendingFiles({ ctx, files, parentUuid: folder.uuid, replaceNotSyncFiles });
 
   return folders.map(({ path }) => ({ path, parentUuid: folder.uuid, isFirstExecution: folder.isFirstExecution }));
 }

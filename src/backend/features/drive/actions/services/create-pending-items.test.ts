@@ -23,9 +23,38 @@ describe('create-pending-items', () => {
     parentUuid = 'root' as FolderUuid,
     isFirstExecution = true,
     abortController = new AbortController(),
+    replaceNotSyncFiles = false,
   } = {}) {
-    return mockProps<typeof createPendingItems>({ ctx: { abortController }, parentPath, parentUuid, isFirstExecution });
+    return mockProps<typeof createPendingItems>({
+      ctx: { abortController },
+      parentPath,
+      parentUuid,
+      isFirstExecution,
+      replaceNotSyncFiles,
+    });
   }
+
+  it('should pass replaceNotSyncFiles to the files of every folder', async () => {
+    // Given
+    const rootFile = abs('/root/file.txt');
+    const nestedFile = abs('/root/folder/nested-file.txt');
+    statReaddirMock.mockImplementation(({ folder }) => {
+      if (folder === rootPath) return Promise.resolve({ files: [{ path: rootFile }], folders: [{ path: folderPath }] });
+      if (folder === folderPath) return Promise.resolve({ files: [{ path: nestedFile }], folders: [] });
+      return Promise.resolve({ files: [], folders: [] });
+    });
+    getFolderInfoMock.mockResolvedValue({ data: { uuid: 'folder' as FolderUuid } });
+    // When
+    await createPendingItems(createProps({ replaceNotSyncFiles: true }));
+    // Then
+    expect(createPendingFilesMock).toHaveBeenCalledWith(
+      expect.objectContaining({ files: [{ path: rootFile }], replaceNotSyncFiles: true }),
+    );
+
+    expect(createPendingFilesMock).toHaveBeenCalledWith(
+      expect.objectContaining({ files: [{ path: nestedFile }], replaceNotSyncFiles: true }),
+    );
+  });
 
   it('should process files and nested placeholder folders iteratively', async () => {
     // Given

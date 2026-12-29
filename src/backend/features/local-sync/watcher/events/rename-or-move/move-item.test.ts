@@ -36,8 +36,9 @@ describe('move-item', () => {
 
   it('should not do anything if neither move nor renamed', async () => {
     // When
-    await moveItem(props);
+    const action = await moveItem(props);
     // Then
+    expect(action).toBeUndefined();
     calls(persistMoveFileMock).toHaveLength(0);
   });
 
@@ -55,8 +56,9 @@ describe('move-item', () => {
     // Given
     getFolderInfoMock.mockResolvedValue({ data: { uuid: 'newParentUuid' as FolderUuid } });
     // When
-    await moveItem(props);
+    const action = await moveItem(props);
     // Then
+    expect(action).toBe('move');
     call(persistMoveFileMock).toMatchObject({ path: '/name', uuid: 'uuid', parentUuid: 'newParentUuid', action: 'move' });
     calls(updateSyncStatusMock).toHaveLength(1);
   });
