@@ -37,4 +37,5 @@ export async function moveItem({ ctx, path, uuid, item, type }: TProps) {
   }
 
   await Addon.updateSyncStatus({ path });
+  return action;
 }

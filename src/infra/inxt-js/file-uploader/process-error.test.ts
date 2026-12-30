@@ -61,6 +61,8 @@ describe('process-error', () => {
       code: 'UND_ERR_CONNECT_TIMEOUT',
     },
     { message: 'getaddrinfo ENOTFOUND gateway.internxt.com', code: 'ENOTFOUND' },
+    { message: 'write ECONNABORTED', code: 'ECONNABORTED' },
+    { message: 'connect ETIMEDOUT 104.20.43.180:443; connect ETIMEDOUT 172.66.174.172:443', code: 'ETIMEDOUT' },
   ])('should return a retryable error for a connection cut by its code: $message', ({ message, code }) => {
     // Given
     props.error = Object.assign(new Error(message), { code });
@@ -106,7 +108,7 @@ describe('process-error', () => {
     // Given
     const addIssue = vi.fn();
     props = mockProps<typeof processError>({ ctx: { kind: 'backups', addIssue }, path: abs('/file.mp4') });
-    props.error = Object.assign(new Error('connect ETIMEDOUT'), { code: 'ETIMEDOUT' });
+    props.error = Object.assign(new Error('Headers Timeout Error'), { code: 'UND_ERR_HEADERS_TIMEOUT' });
     // When
     processError(props);
     // Then

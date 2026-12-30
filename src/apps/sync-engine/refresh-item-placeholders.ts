@@ -51,11 +51,7 @@ export async function refreshItemPlaceholders({ ctx, isFirstExecution }: Props):
   }
 }
 
-async function getDatabaseItems({ ctx }: { ctx: SyncContext }) {
-  const [{ data: files = [] }, { data: folders = [] }] = await Promise.all([
-    SqliteModule.FileModule.getByWorkspaceId({ ...ctx }),
-    SqliteModule.FolderModule.getByWorkspaceId({ ...ctx }),
-  ]);
-
-  return { files, folders };
+function getDatabaseItems({ ctx }: { ctx: SyncContext }) {
+  const { data = { files: [], folders: [] } } = SqliteModule.SubtreeModule.getSubtree({ ...ctx });
+  return data;
 }
