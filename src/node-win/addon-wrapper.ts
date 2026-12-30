@@ -138,11 +138,11 @@ export class Addon {
   }
 
   static async dehydrateFile({ path }: { path: AbsolutePath }) {
-    await addon.dehydrateFile(toWin32Path(path));
+    await addon.dehydrateFile(toWin32DevicePath(path));
   }
 
   static async hydrateFile({ path }: { path: AbsolutePath }) {
-    await addon.hydrateFile(toWin32Path(path));
+    await addon.hydrateFile(toWin32DevicePath(path));
   }
 
   static watchPath({ rootPath, onEvents }: { rootPath: AbsolutePath; onEvents: (events: Watcher.Event[]) => void }) {
