@@ -48,13 +48,13 @@ type TAddon = {
     creationTime: number,
     lastWriteTime: number,
   ): Promise<void>;
-  dehydrateFile(path: Win32Path): Promise<void>;
+  dehydrateFile(path: Win32DevicePath): Promise<void>;
   disconnectSyncRoot(connectionKey: bigint): Promise<void>;
   getFirstNonPlaceholder(path: Win32DevicePath): Promise<z.infer<typeof addonZod.getFirstNonPlaceholder>>;
   getPlaceholderState(path: Win32DevicePath): Promise<z.infer<typeof addonZod.getPlaceholderState>>;
   getRegisteredSyncRoots(): z.infer<typeof addonZod.getRegisteredSyncRoots>;
   getSyncRootFromPath(rootPath: Win32Path): Promise<z.infer<typeof addonZod.getSyncRootFromPath>>;
-  hydrateFile(path: Win32Path): Promise<void>;
+  hydrateFile(path: Win32DevicePath): Promise<void>;
   registerSyncRoot(rootPath: Win32Path, providerName: string, providerVersion: string, id: string, logoPath: string): Promise<void>;
   setPinState(path: Win32DevicePath, pinState: PinState): Promise<void>;
   unregisterSyncRoot(id: string): Promise<void>;
