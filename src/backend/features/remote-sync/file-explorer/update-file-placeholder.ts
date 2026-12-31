@@ -6,6 +6,7 @@ import { PinState } from '@/node-win/types/placeholder.type';
 import { FileExplorerFiles } from '../sync-items-by-checkpoint/load-in-memory-paths';
 import { checkIfModified } from './check-if-modified';
 import { checkIfMoved } from './check-if-moved';
+import { hydratePinnedFile, isPinnedAndNotHydrated } from './hydrate-pinned-file';
 
 type Props = {
   ctx: SyncContext;
@@ -40,6 +41,15 @@ export async function updateFilePlaceholder({ ctx, remote, files, isFirstExecuti
         lastWriteTime: new Date(remote.modificationTime).getTime(),
       });
 
+      /**
+       * v2.7.5 Victor Fernandez
+       * A placeholder created inside a pinned folder inherits the pin, but Windows does not notify the watcher
+       * about it, so nobody else would download it. It is not awaited because the refresh would wait for the download.
+       */
+      if (await isPinnedAndNotHydrated({ path, size })) {
+        void hydratePinnedFile({ ctx, path, size });
+      }
+
       return;
     }
 
@@ -59,6 +69,8 @@ export async function updateFilePlaceholder({ ctx, remote, files, isFirstExecuti
         ctx.logger.debug({ msg: 'File stuck in hydrated state', onDiskSize, size, path });
         await Addon.setPinState({ path, pinState: PinState.Unspecified });
       }
+    } else if (local.pinState === PinState.AlwaysLocal && local.onDiskSize < local.size) {
+      void hydratePinnedFile({ ctx, path, size: local.size });
     }
   } catch (error) {
     ctx.logger.sentryError({ msg: 'Error updating file placeholder', path, error }, { uuid: remote.uuid });

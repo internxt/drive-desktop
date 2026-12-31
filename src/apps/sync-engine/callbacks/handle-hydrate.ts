@@ -21,9 +21,13 @@ export async function handleHydrate({ ctx, path }: Props) {
   }
 }
 
-export async function throttleHydrate({ ctx, path }: Props) {
+export async function throttleHydrate({ ctx, path, shouldHydrate }: Props & { shouldHydrate?: () => Promise<boolean> }) {
   try {
-    return await ctx.downloadBottleneck.schedule(() => handleHydrate({ ctx, path }));
+    return await ctx.downloadBottleneck.schedule(async () => {
+      if (shouldHydrate && !(await shouldHydrate())) return;
+
+      await handleHydrate({ ctx, path });
+    });
   } catch (error) {
     if (isBottleneckStop({ error })) return;
 
